@@ -1,0 +1,9 @@
+{
+  "appId": "in.grihatech.quote",
+  "appName": "GrihaTech",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#e9eeee",
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}
