@@ -2,43 +2,20 @@
 
 Android app for pricing uPVC doors and windows on **Okotech Ö5 / Ö7 / Ö10** profiles and sending the customer a PDF quotation.
 
-## What it does
-- **Quotations list**: search by customer, phone, site or quote number. Filter by Draft / Sent / Approved / Lost. Shows this month's count, quoted value and approved value.
-- **Quote editor**:
-  - Customer, site, date and validity.
-  - Items, discount, installation (₹/sq ft), transport, and GST (CGST + SGST, or IGST).
-  - Grand total, with the amount in words.
-- **Item configurator** with 18 types:
-  - **Windows:** sliding 2/3/4-track, sliding with mesh, sliding with fixed top, casement 1 and 2 shutter, combination, fixed, tilt & turn, ventilator.
-  - **Doors:** sliding 2/3/4-track, sliding with mesh, casement, French, slide & fold.
-  - For each item you set the series, width × height in mm, quantity, colour/lamination, glass, mesh, grill, hardware and an optional special rate.
-  - It draws an elevation with dimensions and shows the full price breakdown.
-  - It warns when a height is beyond what Okotech lists for the chosen series.
-- **Rates**:
-  - Per-sq-ft rate for every type and series, lamination (one or both sides), premium hardware, and minimum chargeable area.
-  - Editable glass, mesh and grill lists.
-  - Each item keeps the rates from the day it was added. Use **Current rates** inside a quote to re-price it.
-- **PDF quotation**:
-  - Company header with logo and GSTIN, customer and site, and the Okotech series specs used.
-  - An elevation drawing per item.
-  - Tax split, terms, bank details and signature blocks.
-  - Shared through WhatsApp, email or Drive using the Android share sheet.
-- **Backup / restore**: a JSON file that you can share anywhere.
+## What it does (v2 — EvA costing)
+- **Quotations list** with search, status (Draft / Sent / Approved / Lost) and monthly totals.
+- **Add Window / Ventilator / Door**, enter width × height in mm and quantity; the price is worked out at once.
+- **39 typologies**
+  - **Windows:** fixed, casement 1 / 2 shutter, casement + fixed, casement-fixed-casement, casement with fixed top, fixed + top hung, tilt & turn, top hung, bottom hung, sliding 2-track, 2.5-track + mesh, 3-track with mesh, 3-track, 2-track 4 shutter, 4-track, sliding + fixed top, 3-track mesh + fixed top, 2-track + fixed side.
+  - **Ventilators:** louver + exhaust fan, louver, bathroom openable (fan + fixed + openable), fixed + exhaust fan, top hung, fixed.
+  - **Doors:** casement, French, door + fixed side, door + fixed top, bathroom door (glass top, PVC panel bottom), sliding 2-track, 3-track + mesh, 3-track, 2-track 4 shutter, 4-track, sliding + fixed top, slide & fold, lift & slide.
+- **Costing the EvA way**: a bill of materials is worked out from the size (frame, sash, interlock, mullion and beading metres, steel kg, glass and mesh area, hardware sets), then EvA's *project price structure*: profile + 5% wastage, reinforcement + 3%, hardware, glass + 3%, mesh, fabrication labour ₹30/sq ft, installation labour ₹30/sq ft, 10% profit = basic value; discount, transportation, loading & unloading, GST.
+- **Rates** screen mirrors EvA's masters: price structure, profile ₹/m (Ö5 / Ö7 / Ö10), reinforcement kg/m and ₹/kg, hardware sets, glass and mesh ₹/sq m.
+- **Accuracy:** with GrihaTech's EvA rates, the Mukesh Ji quote (GRI-QT-00000137, 16 items) comes to ₹1,27,366 in the app against ₹1,27,321 in EvA (each window within ₹5).
+- **PDF quotation** with elevations, sizes, area, unit price, totals, terms and bank details — share to WhatsApp / email.
+- **Backup / restore** as a JSON file.
 
-Data is stored on the phone. Share a backup regularly, because uninstalling the app deletes its data.
-
-## Okotech data used (from okotech.in)
-| Series | Wall thickness | Section | Max window height | Max door height |
-|---|---|---|---|---|
-| Ö5 | 2.0 ± 0.2 mm | casement width 45 mm | 1500 mm | 1800 mm |
-| Ö7 | 2.2–2.5 mm | 60 × 52 mm, multi-chamber | 1600 mm | 2400 mm |
-| Ö10 | 2.8 ± 0.2 mm | multi-chamber | 1700 mm | 3000 mm |
-
-- **Laminations:** Golden Oak, Walnut, Rustic Oak, Dark Oak, Mahogany, Grey, Black.
-- **Glass:** clear, frosted, tinted, laminated.
-- **Mesh:** SS, fibre, pet-resistant.
-
-Okotech publishes no profile codes, weights or prices, so the **rates in the app are samples**. Enter your own under **Rates**.
+Ö5 profile, RI, glass, mesh and price-structure rates come from EvA. Rates marked **CHECK** in the app (Ö7, Ö10, 2-track frame, door sash, tilt & turn / door / lift & slide hardware, most glass types) are estimates — set your own.
 
 ---
 
@@ -70,7 +47,8 @@ To get updates that install over the top and keep your data, do this once:
 | Path | What it is |
 |---|---|
 | `src/body.html` | Screens and styling |
-| `src/app.js` | Pricing, drawings, PDF, storage |
+| `src/engine.js` | Typologies, bill of materials and EvA-style costing |
+| `src/app.js` | Screens logic, drawings, PDF, storage |
 | `src/native.js` | Android share sheet and back button |
 | `build.mjs` | Builds `www/` (Android) and `dist/artifact.html` (web) |
 | `android/` | Android Studio project (app ID `in.grihatech.quote`) |

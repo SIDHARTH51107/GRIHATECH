@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const body = readFileSync('src/body.html', 'utf8');
-const app = readFileSync('src/app.js', 'utf8');
+const app = readFileSync('src/engine.js', 'utf8') + '\n' + readFileSync('src/app.js', 'utf8');
 const jspdf = readFileSync('node_modules/jspdf/dist/jspdf.umd.min.js', 'utf8');
 const nat = await build({ entryPoints: ['src/native.js'], bundle: true, minify: true, format: 'iife', target: 'es2019', write: false });
 const native = nat.outputFiles[0].text;

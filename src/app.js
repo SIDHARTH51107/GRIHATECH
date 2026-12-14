@@ -28,82 +28,61 @@ const ICON = {
   refresh: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>'
 };
 
-// ---------------- Okotech reference data (okotech.in/upvc-profiles) ----------------
-const SERIES = {
-  O5: { name: 'Ö5', wall: '2.0 ± 0.2 mm', body: 'Casement profile width 45 mm', reinf: 'Standard GI reinforcement', maxWin: 1500, maxDoor: 1800,
-        use: 'Standard sliding and casement windows; doors up to 1800 mm high.' },
-  O7: { name: 'Ö7', wall: '2.2–2.5 mm (sliding), 2.2 ± 0.2 mm (casement)', body: '60 × 52 mm, multi-chamber', reinf: 'Galvanised steel reinforcement', maxWin: 1600, maxDoor: 2400,
-        use: 'Larger windows; sliding and casement doors up to 2400 mm high.' },
-  O10: { name: 'Ö10', wall: '2.8 ± 0.2 mm', body: 'Multi-chamber heavy section', reinf: 'Galvanised steel reinforcement', maxWin: 1700, maxDoor: 3000,
-        use: 'Large openings: up to 4-track 8-panel (about 18 ft × 10 ft); doors up to 3000 mm high.' }
-};
-const SER_IDS = ['O5', 'O7', 'O10'];
+// ---------------- reference data & pricing engine (src/engine.js) ----------------
+const E = window.GTEngine;
+const { SERIES, SER_IDS, TYPES, TYPE_IDS, CATS } = E;
 const COLOURS = ['White', 'Golden Oak', 'Walnut', 'Rustic Oak', 'Dark Oak', 'Mahogany', 'Grey', 'Black'];
 const STATUSES = ['Draft', 'Sent', 'Approved', 'Lost'];
-
-// Panel layout: [x, y, w, h (fractions of the opening), symbol, mesh?]
-// Symbols: sr/sl/sb sliding arrows, cl/cr casement hinged left/right, th top hung, tt tilt & turn, fx fixed
-const TYPES = {
-  SW2: { cat: 'Window', name: 'Sliding window · 2 track, 2 panel', short: 'Sliding 2-track', w: 1200, h: 1200, p: [[0, 0, .5, 1, 'sr'], [.5, 0, .5, 1, 'sl']] },
-  SW3: { cat: 'Window', name: 'Sliding window · 3 track, 3 panel', short: 'Sliding 3-track', w: 1800, h: 1200, p: [[0, 0, 1 / 3, 1, 'sr'], [1 / 3, 0, 1 / 3, 1, 'sb'], [2 / 3, 0, 1 / 3, 1, 'sl']] },
-  SW3M: { cat: 'Window', name: 'Sliding window · 3 track, 2 glass + 1 mesh', short: 'Sliding + mesh', w: 1500, h: 1200, mesh: true, p: [[0, 0, .5, 1, 'sr', 1], [.5, 0, .5, 1, 'sl']] },
-  SW4: { cat: 'Window', name: 'Sliding window · 4 track, 4 panel', short: 'Sliding 4-track', w: 2400, h: 1200, p: [[0, 0, .25, 1, 'sr'], [.25, 0, .25, 1, 'sb'], [.5, 0, .25, 1, 'sb'], [.75, 0, .25, 1, 'sl']] },
-  SWF: { cat: 'Window', name: 'Sliding window · 2 track with fixed top', short: 'Sliding + fixed top', w: 1500, h: 1800, p: [[0, 0, 1, .3, 'fx'], [0, .3, .5, .7, 'sr'], [.5, .3, .5, .7, 'sl']] },
-  CW1: { cat: 'Window', name: 'Casement window · single shutter', short: 'Casement 1 shutter', w: 600, h: 1200, p: [[0, 0, 1, 1, 'cl']] },
-  CW2: { cat: 'Window', name: 'Casement window · double shutter', short: 'Casement 2 shutter', w: 1200, h: 1200, p: [[0, 0, .5, 1, 'cl'], [.5, 0, .5, 1, 'cr']] },
-  CMB: { cat: 'Window', name: 'Combination · casement sides, fixed centre', short: 'Combination', w: 1800, h: 1200, p: [[0, 0, .25, 1, 'cl'], [.25, 0, .5, 1, 'fx'], [.75, 0, .25, 1, 'cr']] },
-  FX: { cat: 'Window', name: 'Fixed glass window', short: 'Fixed', w: 1200, h: 1200, p: [[0, 0, 1, 1, 'fx']] },
-  TT: { cat: 'Window', name: 'Tilt and turn window', short: 'Tilt & turn', w: 700, h: 1200, p: [[0, 0, 1, 1, 'tt']] },
-  VNT: { cat: 'Window', name: 'Ventilator · top hung', short: 'Ventilator', w: 600, h: 450, p: [[0, 0, 1, 1, 'th']] },
-  SD2: { cat: 'Door', name: 'Sliding door · 2 track, 2 panel', short: 'Sliding door 2-track', w: 1800, h: 2100, p: [[0, 0, .5, 1, 'sr'], [.5, 0, .5, 1, 'sl']] },
-  SD3: { cat: 'Door', name: 'Sliding door · 3 track, 3 panel', short: 'Sliding door 3-track', w: 2700, h: 2100, p: [[0, 0, 1 / 3, 1, 'sr'], [1 / 3, 0, 1 / 3, 1, 'sb'], [2 / 3, 0, 1 / 3, 1, 'sl']] },
-  SD3M: { cat: 'Door', name: 'Sliding door · 3 track, 2 glass + 1 mesh', short: 'Sliding door + mesh', w: 2000, h: 2100, mesh: true, p: [[0, 0, .5, 1, 'sr', 1], [.5, 0, .5, 1, 'sl']] },
-  SD4: { cat: 'Door', name: 'Sliding door · 4 track, 4 panel', short: 'Sliding door 4-track', w: 3600, h: 2100, p: [[0, 0, .25, 1, 'sr'], [.25, 0, .25, 1, 'sb'], [.5, 0, .25, 1, 'sb'], [.75, 0, .25, 1, 'sl']] },
-  CD1: { cat: 'Door', name: 'Casement door · single', short: 'Casement door', w: 900, h: 2100, p: [[0, 0, 1, 1, 'cl']] },
-  CD2: { cat: 'Door', name: 'French door · double casement', short: 'French door', w: 1500, h: 2100, p: [[0, 0, .5, 1, 'cl'], [.5, 0, .5, 1, 'cr']] },
-  SFD: { cat: 'Door', name: 'Slide and fold door · 4 panel', short: 'Slide & fold', w: 3200, h: 2100, p: [[0, 0, .25, 1, 'cl'], [.25, 0, .25, 1, 'cr'], [.5, 0, .25, 1, 'cl'], [.75, 0, .25, 1, 'cr']] }
-};
-const TYPE_IDS = Object.keys(TYPES);
-
-// Sample rates in ₹ per sq ft for Ö5 / Ö7 / Ö10 — placeholders for the factory to replace.
-const RATE_DEF = { SW2: [450, 550, 700], SW3: [480, 580, 730], SW3M: [520, 620, 770], SW4: [500, 600, 750], SWF: [470, 570, 720], CW1: [620, 720, 870], CW2: [600, 700, 850],
-  CMB: [560, 660, 810], FX: [380, 450, 560], TT: [950, 1100, 1250], VNT: [560, 660, 800], SD2: [500, 600, 760], SD3: [530, 630, 790], SD3M: [570, 670, 830], SD4: [550, 650, 810],
-  CD1: [780, 880, 1030], CD2: [760, 860, 1010], SFD: [1350, 1550, 1750] };
+const CAT_LABEL = { Window: 'Windows', Ventilator: 'Ventilators', Door: 'Doors' };
+const SYM_OPEN = new Set(['cl', 'cr', 'tt']);
 const DEFAULT_TERMS = [
-  'Rates are per sq ft for the sizes listed. Final billing on actual sizes measured at site.',
+  'Prices are for the sizes listed. Final billing on actual sizes measured at site.',
   'Payment: 50% advance with order, 40% before dispatch, 10% after installation.',
   'Delivery within 15–20 working days from order confirmation and final site measurement.',
   'Civil work, scaffolding, finishing around frames and electrical work are in the client\'s scope.',
-  'Profiles: Okotech lead-free uPVC with galvanised steel reinforcement. Warranty as per Okotech terms.',
+  'Profiles: Okotech lead-free uPVC with galvanised steel reinforcement. 25-year profile warranty, 1-year hardware warranty.',
   'Any change in size, glass or design after confirmation will be charged extra.'
 ].map((t, i) => `${i + 1}. ${t}`).join('\n');
 
 function defaultSettings() {
-  const rates = {};
-  for (const k of TYPE_IDS) rates[k] = { O5: RATE_DEF[k][0], O7: RATE_DEF[k][1], O10: RATE_DEF[k][2] };
   return {
-    v: 1, sample: true,
-    company: { name: 'GrihaTech', address: '', phone: '', email: '', gstin: '', logo: '' },
-    prefix: 'QT', nextSeq: 1, gstPct: 18, validDays: 15, installRate: 40,
+    v: 2,
+    company: { name: 'GrihaTech', address: 'Near Coca-Cola new godown, Polsion Road, Digha, Patna', phone: '9135182889', email: 'grihatechupvc@gmail.com', gstin: '', logo: '' },
+    prefix: 'GT', nextSeq: 1, validDays: 15,
     terms: DEFAULT_TERMS, bank: '',
-    minArea: 8, lamOne: 120, lamBoth: 220, hwPrem: 1500,
-    glass: [{ name: '5 mm clear', rate: 0 }, { name: '6 mm clear', rate: 15 }, { name: '5 mm frosted', rate: 25 }, { name: '5 mm tinted', rate: 30 },
-            { name: '6 mm toughened', rate: 90 }, { name: '8 mm toughened', rate: 140 }, { name: '6.38 mm laminated', rate: 160 }, { name: 'DGU 5-12-5', rate: 280 }],
-    mesh: [{ name: 'No mesh', rate: 0 }, { name: 'SS mesh', rate: 90 }, { name: 'Fibre mesh', rate: 60 }, { name: 'Pet-resistant mesh', rate: 140 }],
-    grill: [{ name: 'No grill', rate: 0 }, { name: 'MS grill', rate: 120 }, { name: 'SS grill', rate: 220 }],
-    rates
+    st: E.defaultStructure(),
+    profiles: E.defaultProfiles(), ri: E.defaultRI(), cons: E.defaultConsumables(),
+    hw: clone(E.HW_DEF), glass: clone(E.GLASS_DEF), mesh: clone(E.MESH_DEF),
+    profEst: { O5: { slFrame2: 1, slMesh: 1, cmDoor: 1 }, O7: 'all', O10: 'all' }
   };
 }
 function normalizeSettings(s) {
   const d = defaultSettings();
   if (!s || typeof s !== 'object') return d;
-  const o = Object.assign({}, d, s);
+  const o = Object.assign({}, d);
+  for (const k of ['prefix', 'nextSeq', 'validDays', 'terms', 'bank']) if (s[k] !== undefined) o[k] = s[k];
   o.company = Object.assign({}, d.company, s.company || {});
-  o.rates = Object.assign({}, d.rates);
-  for (const k of TYPE_IDS) o.rates[k] = Object.assign({}, d.rates[k], (s.rates || {})[k] || {});
-  for (const k of ['glass', 'mesh', 'grill']) if (!Array.isArray(o[k]) || !o[k].length) o[k] = d[k];
+  if (s.v === 2) {
+    o.st = Object.assign({}, d.st, s.st || {});
+    o.profiles = {}; o.ri = {};
+    for (const k of SER_IDS) { o.profiles[k] = Object.assign({}, d.profiles[k], (s.profiles || {})[k] || {}); o.ri[k] = Object.assign({}, d.ri[k], (s.ri || {})[k] || {}); }
+    o.cons = { sl: Object.assign({}, d.cons.sl, (s.cons || {}).sl || {}), cm: Object.assign({}, d.cons.cm, (s.cons || {}).cm || {}) };
+    o.hw = d.hw.map(h => { const x = (s.hw || []).find(y => y.id === h.id); return x ? Object.assign({}, h, { rate: x.rate, est: x.est }) : h; });
+    for (const k of ['glass', 'mesh']) if (Array.isArray(s[k]) && s[k].length) o[k] = s[k];
+    if (s.profEst) o.profEst = s.profEst;
+  } else if (s.gstPct !== undefined) {
+    o.st.gst = num(s.gstPct);   // v1 settings: keep GST, everything else moves to the new rate master
+  }
   return o;
 }
+// Rates in the shape the engine wants
+function rateSet() {
+  return { profiles: S.profiles, ri: S.ri, cons: S.cons, st: S.st,
+    hw: Object.fromEntries(S.hw.map(h => [h.id, num(h.rate)])),
+    glass: Object.fromEntries(S.glass.map(g => [g.name, num(g.rate)])),
+    mesh: Object.fromEntries(S.mesh.map(g => [g.name, num(g.rate)])) };
+}
+const isEst = (series, role) => S.profEst && (S.profEst[series] === 'all' || (S.profEst[series] && S.profEst[series][role]));
 
 // ---------------- storage: claude.ai artifact store, else this device ----------------
 let downloads = null;
@@ -182,30 +161,29 @@ let saveTimer = null, settingsTimer = null;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
 
 // ---------------- pricing ----------------
-const rateOf = (list, name) => { const r = (list || []).find(x => x.name === name); return r ? num(r.rate) : 0; };
-function liveSnap(it) {
-  const base = num(it.rate) > 0 ? num(it.rate) : num((S.rates[it.type] || {})[it.series]);
-  const lam = it.colour && it.colour !== 'White' ? (it.lam === 'both' ? num(S.lamBoth) : num(S.lamOne)) : 0;
-  return { base, lam, gl: rateOf(S.glass, it.glass), me: rateOf(S.mesh, it.mesh), gr: rateOf(S.grill, it.grill), hw: it.hw === 'prem' ? num(S.hwPrem) : 0, min: num(S.minArea) };
+function fixItem(it) {
+  const T = TYPES[it.type]; if (!T) return it;
+  if (!S.glass.some(g => g.name === it.glass)) it.glass = S.glass[0].name;
+  if (!S.mesh.some(g => g.name === it.mesh)) it.mesh = S.mesh[0].name;
+  if (!SER_IDS.includes(it.series)) it.series = 'O5';
+  return it;
 }
+// Each saved item keeps its costing (it.calc), so later rate changes don't alter quotes already sent.
 function priceItem(it, live) {
-  const s = (!live && it.snap) ? it.snap : liveSnap(it);
-  const area = sqft(it.w, it.h), charge = Math.max(area, s.min);
-  const per = s.base + s.lam + s.gl + s.me + s.gr;
-  const unit = Math.round(charge * per + s.hw);
+  const c = (!live && it.calc && it.calc.v === 2) ? it.calc : E.cost(fixItem(it), rateSet());
   const qty = Math.max(1, Math.round(num(it.qty) || 1));
-  return { ...s, area, charge, per, unit, qty, total: unit * qty };
+  return Object.assign({}, c, { qty, total: Math.round(c.unit * qty * 100) / 100, sqftTot: c.areaSqft * qty });
 }
 function totals(q) {
-  let sub = 0, sq = 0, units = 0;
-  for (const it of q.items || []) { const p = priceItem(it); sub += p.total; sq += p.charge * p.qty; units += p.qty; }
-  const disc = Math.round(sub * num(q.discPct) / 100);
-  const inst = q.installOn ? Math.round(sq * num(q.installRate)) : 0;
-  const tr = Math.round(num(q.transport));
-  const taxable = sub - disc + inst + tr;
-  const gst = Math.round(taxable * num(q.gstPct)) / 100;
-  const raw = taxable + gst, grand = Math.round(raw);
-  return { sub, sq, units, disc, inst, tr, taxable, gst, round: grand - raw, grand };
+  let basic = 0, sq = 0, units = 0;
+  for (const it of q.items || []) { const p = priceItem(it); basic += p.total; sq += p.sqftTot; units += p.qty; }
+  const disc = basic * num(q.discPct) / 100;
+  const sub = basic - disc;
+  const tr = num(q.transport), ld = num(q.loading);
+  const project = sub + tr + ld;
+  const gst = project * num(q.gstPct) / 100;
+  const raw = project + gst, grand = Math.round(raw);
+  return { basic, sq, sqm: sq / E.SQFT_PER_SQM, units, disc, sub, tr, ld, project, gst, round: grand - raw, grand };
 }
 function warnings(it) {
   const out = [], s = SERIES[it.series], t = TYPES[it.type]; if (!s || !t) return out;
@@ -247,7 +225,8 @@ function drawElev(G, typeId, x, y, W, H) {
   for (const [px, py, pw, ph, k, mesh] of T.p) {
     const g = ft * 0.35;
     const sx = ix + px * iw + g, sy = iy + py * ih + g, sw = pw * iw - 2 * g, sh = ph * ih - 2 * g;
-    if (k === 'fx') { G.rect(sx - g * .6, sy - g * .6, sw + g * 1.2, sh + g * 1.2, 'glass'); }
+    if (k === 'fx' || k === 'fan' || k === 'lv') { G.rect(sx - g * .6, sy - g * .6, sw + g * 1.2, sh + g * 1.2, k === 'lv' ? 'sash' : 'glass'); }
+    else if (k === 'pn') { G.rect(sx - g * .6, sy - g * .6, sw + g * 1.2, sh + g * 1.2, 'sash'); }
     else { G.rect(sx, sy, sw, sh, 'sash'); const sf = Math.min(sw, sh) * 0.09; G.rect(sx + sf, sy + sf, sw - 2 * sf, sh - 2 * sf, 'glass'); }
     const cx = sx + sw / 2, cy = sy + sh / 2, m = Math.min(sw, sh);
     if (mesh) {
@@ -266,6 +245,10 @@ function drawElev(G, typeId, x, y, W, H) {
       case 'cl': G.line(sx + sw, sy, sx, cy, 'symd'); G.line(sx + sw, sy + sh, sx, cy, 'symd'); break;
       case 'cr': G.line(sx, sy, sx + sw, cy, 'symd'); G.line(sx, sy + sh, sx + sw, cy, 'symd'); break;
       case 'th': G.line(sx, sy + sh, cx, sy, 'symd'); G.line(sx + sw, sy + sh, cx, sy, 'symd'); break;
+      case 'bh': G.line(sx, sy, cx, sy + sh, 'symd'); G.line(sx + sw, sy, cx, sy + sh, 'symd'); break;
+      case 'lv': { const n = Math.max(3, Math.round(sh / (m * 0.18))); for (let i = 1; i < n; i++) { const yy = sy + sh * i / n; G.rect(sx + m * .05, yy - sh / n * .32, sw - m * .1, sh / n * .5, 'glass'); } break; }
+      case 'fan': { const r = m * .36; G.circle ? G.circle(cx, cy, r, 'sym') : G.line(cx - r, cy, cx + r, cy, 'sym'); G.line(cx - r * .9, cy, cx + r * .9, cy, 'sym'); G.line(cx, cy - r * .9, cx, cy + r * .9, 'sym'); break; }
+      case 'pn': G.line(sx + sw * .15, sy + sh * .15, sx + sw * .85, sy + sh * .85, 'mesh'); G.line(sx + sw * .85, sy + sh * .15, sx + sw * .15, sy + sh * .85, 'mesh'); break;
       case 'tt': G.line(sx + sw, sy, sx, cy, 'symd'); G.line(sx + sw, sy + sh, sx, cy, 'symd'); G.line(sx, sy, cx, sy + sh, 'symd'); G.line(sx + sw, sy, cx, sy + sh, 'symd'); break;
       case 'fx': G.text(cx, cy, 'F', Math.max(4, m * 0.26), 'label'); break;
     }
@@ -283,7 +266,8 @@ function svgElev(typeId, w, h, opt = {}) {
   const G = {
     rect: (x, y, ww, hh, r) => out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, ww).toFixed(2)}" height="${Math.max(0, hh).toFixed(2)}" class="e-${r}"/>`),
     line: (x1, y1, x2, y2, r) => out.push(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" class="e-${r}"/>`),
-    text: (x, y, s, sz, r) => out.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${sz.toFixed(1)}" text-anchor="middle" dominant-baseline="central" class="e-${r}">${esc(s)}</text>`)
+    text: (x, y, s, sz, r) => out.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${sz.toFixed(1)}" text-anchor="middle" dominant-baseline="central" class="e-${r}">${esc(s)}</text>`),
+    circle: (x, y, rr, r) => out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${rr.toFixed(2)}" class="e-${r}"/>`)
   };
   drawElev(G, typeId, padL, padT, W, H);
   if (dims) {
@@ -318,7 +302,8 @@ function buildPdf(q) {
       else { doc.setLineDashPattern([], 0); doc.setDrawColor(...ACC); doc.setLineWidth(.3); }
       doc.line(x1, y1, x2, y2); doc.setLineDashPattern([], 0);
     },
-    text: (x, y, s, sz) => { font(Math.min(12, sz * 2.83), 'bold', ACC); doc.text(s, x, y, { align: 'center', baseline: 'middle' }); }
+    text: (x, y, s, sz) => { font(Math.min(12, sz * 2.83), 'bold', ACC); doc.text(s, x, y, { align: 'center', baseline: 'middle' }); },
+    circle: (x, y, r) => { doc.setLineDashPattern([], 0); doc.setDrawColor(...ACC); doc.setLineWidth(.3); doc.circle(x, y, r, 'S'); }
   };
 
   // ---- header
@@ -345,7 +330,7 @@ function buildPdf(q) {
   let cy = y; for (const l of cl) { doc.text(l, M, cy); cy += 4; }
   const usedSeries = [...new Set((q.items || []).map(i => i.series))].filter(k => SERIES[k]);
   let sy = y; font(8.5, 'normal', MUTED);
-  for (const k of usedSeries) { const s = SERIES[k]; for (const l of doc.splitTextToSize(`Okotech ${s.name}: wall ${s.wall}; ${s.reinf.toLowerCase()}`, CW / 2 - 4)) { doc.text(l, M + CW / 2 + 4, sy); sy += 3.8; } }
+  for (const k of usedSeries) { const s = SERIES[k]; for (const l of doc.splitTextToSize(`Okotech ${s.name}: wall ${s.wall}; galvanised steel reinforcement`, CW / 2 - 4)) { doc.text(l, M + CW / 2 + 4, sy); sy += 3.8; } }
   y = Math.max(cy, sy) + 4;
 
   // ---- items table
@@ -355,7 +340,7 @@ function buildPdf(q) {
     font(7.5, 'bold', MUTED);
     doc.text('#', col.no + 1, y + 4.6); doc.text('ELEVATION', col.el, y + 4.6); doc.text('DESCRIPTION', col.desc, y + 4.6);
     doc.text('W × H (mm)', col.size, y + 4.6); doc.text('SQ FT', col.area + 12, y + 4.6, { align: 'right' }); doc.text('QTY', col.qty + 7, y + 4.6, { align: 'right' });
-    doc.text('RATE', col.rate + 17, y + 4.6, { align: 'right' }); doc.text('AMOUNT', col.amt, y + 4.6, { align: 'right' });
+    doc.text('UNIT PRICE', col.rate + 17, y + 4.6, { align: 'right' }); doc.text('AMOUNT', col.amt, y + 4.6, { align: 'right' });
     y += 9;
   };
   const footerSpace = 14;
@@ -365,10 +350,10 @@ function buildPdf(q) {
     const T = TYPES[it.type] || { name: it.type }, p = priceItem(it);
     const lines = [
       [`${T.name}`, 'bold'],
-      [`Okotech ${SERIES[it.series]?.name || ''} series · ${it.colour}${it.colour !== 'White' ? (it.lam === 'both' ? ' (both sides)' : ' (one side)') : ''}`, 'normal'],
-      [`Glass: ${it.glass}${it.mesh && it.mesh !== 'No mesh' ? ' · ' + it.mesh : ''}${it.grill && it.grill !== 'No grill' ? ' · ' + it.grill : ''}`, 'normal'],
-      [`Hardware: ${it.hw === 'prem' ? 'Premium' : 'Standard'}`, 'normal']
+      [`Okotech ${SERIES[it.series]?.name || ''} ${T.k === 'sl' ? 'sliding' : 'casement'} series · ${it.colour}${it.colour !== 'White' ? (it.lam === 'both' ? ' (both sides)' : ' (one side)') : ''}`, 'normal'],
+      [`Glass: ${it.glass}${hasMesh(it) ? ' · Mesh: ' + it.mesh : ''}${T.louver ? ' · Louvers: ' + (it.louverGlass || '5MM PINHEAD GLASS') : ''}`, 'normal']
     ];
+    if (T.open) lines.push([`Opening: ${it.open === 'in' ? 'Inward' : 'Outward'}`, 'normal']);
     if (it.loc) lines.unshift([`${it.loc}`, 'bolditalic']);
     if (it.note) lines.push([it.note, 'italic']);
     font(8.5);
@@ -383,11 +368,10 @@ function buildPdf(q) {
     for (const [ls, f] of wrapped) { font(8.5, f, f === 'normal' ? MUTED : INK); for (const l of ls) { doc.text(l, col.desc, ty); ty += 3.7; } }
     font(9.5, 'bold'); doc.text(`${inr(it.w)} × ${inr(it.h)}`, col.size, y + 4);
     font(9, 'normal');
-    doc.text(f1(p.charge), col.area + 12, y + 4, { align: 'right' });
-    if (p.charge > p.area + 0.05) { font(7, 'normal', MUTED); doc.text(`(${f1(p.area)} actual)`, col.area + 12, y + 7.5, { align: 'right' }); font(9, 'normal'); }
+    doc.text(f1(p.areaSqft), col.area + 12, y + 4, { align: 'right' });
     doc.text(String(p.qty), col.qty + 7, y + 4, { align: 'right' });
-    doc.text(inr(p.per), col.rate + 17, y + 4, { align: 'right' });
-    if (p.hw) { font(7, 'normal', MUTED); doc.text(`+${inr(p.hw)} hw`, col.rate + 17, y + 7.5, { align: 'right' }); }
+    doc.text(inr(p.unit), col.rate + 17, y + 4, { align: 'right' });
+    font(7, 'normal', MUTED); doc.text(`${inr(p.perSqft)}/sq ft`, col.rate + 17, y + 7.5, { align: 'right' }); font(9, 'normal');
     font(9.5, 'bold'); doc.text(inr(p.total), col.amt, y + 4, { align: 'right' });
     y += rowH;
     doc.setDrawColor(...LINE); doc.setLineWidth(.2); doc.line(M, y - 1.5, PW - M, y - 1.5);
@@ -395,21 +379,21 @@ function buildPdf(q) {
   if (!(q.items || []).length) { font(9, 'italic', MUTED); doc.text('No items added.', col.desc, y + 4); y += 10; }
 
   // ---- totals
-  const rows = [['Subtotal', inr2(t.sub)]];
-  if (t.disc) rows.push([`Discount (${num(q.discPct)}%)`, '- ' + inr2(t.disc)]);
-  if (t.inst) rows.push([`Installation (${f1(t.sq)} sq ft × ${inr(q.installRate)})`, inr2(t.inst)]);
-  if (t.tr) rows.push(['Transport', inr2(t.tr)]);
-  rows.push(['Taxable value', inr2(t.taxable)]);
+  const rows = [['Basic value', inr2(t.basic)]];
+  if (t.disc) { rows.push([`Discount (${num(q.discPct)}%)`, '- ' + inr2(t.disc)]); rows.push(['Sub total', inr2(t.sub)]); }
+  if (t.tr) rows.push(['Transportation cost', inr2(t.tr)]);
+  if (t.ld) rows.push(['Loading and unloading', inr2(t.ld)]);
+  rows.push(['Total project cost', inr2(t.project)]);
   if (num(q.gstPct)) {
     if (q.igst) rows.push([`IGST @ ${num(q.gstPct)}%`, inr2(t.gst)]);
     else { rows.push([`CGST @ ${num(q.gstPct) / 2}%`, inr2(t.gst / 2)]); rows.push([`SGST @ ${num(q.gstPct) / 2}%`, inr2(t.gst / 2)]); }
   }
   if (Math.abs(t.round) >= 0.005) rows.push(['Round off', (t.round > 0 ? '+ ' : '- ') + inr2(Math.abs(t.round))]);
-  const totH = rows.length * 5 + 16;
+  const totH = rows.length * 5 + 23;
   if (y + totH > PH - M - footerSpace) { doc.addPage(); y = M; }
   const tx = M + CW * 0.48, tw = PW - M - tx;
   y += 2;
-  font(8.5, 'normal', MUTED); doc.text(`${t.units} unit${t.units === 1 ? '' : 's'} · ${f1(t.sq)} sq ft chargeable`, M, y + 3);
+  font(8.5, 'normal', MUTED); doc.text(`${t.units} unit${t.units === 1 ? '' : 's'} · ${f1(t.sq)} sq ft (${t.sqm.toFixed(2)} sq m) · prices include fabrication and installation`, M, y + 3); y += 7;
   for (const [k, v] of rows) { font(9, 'normal', MUTED); doc.text(k, tx, y + 3); font(9, 'normal'); doc.text(v, PW - M, y + 3, { align: 'right' }); y += 5; }
   doc.setFillColor(...ACC); doc.rect(tx - 3, y, tw + 3, 9, 'F');
   font(10.5, 'bold', [255, 255, 255]); doc.text('GRAND TOTAL (Rs.)', tx, y + 6); doc.text(inr2(t.grand), PW - M - 2, y + 6, { align: 'right' });
@@ -501,20 +485,21 @@ function newQuote() {
   const q = {
     id: uid('q'), seq, no: quoteNo(seq, date), date, validDays: num(S.validDays) || 15, status: 'Draft',
     customer: { name: '', phone: '', email: '', address: '', gstin: '' }, site: '', items: [],
-    discPct: 0, installOn: num(S.installRate) > 0, installRate: num(S.installRate), transport: 0, gstPct: num(S.gstPct), igst: false, notes: '',
+    discPct: 0, transport: num(S.st.transport), loading: num(S.st.loading), gstPct: num(S.st.gst), igst: false, notes: '',
     createdAt: new Date().toISOString()
   };
   S.nextSeq = seq + 1; persistSettings(true);
   quotes.push(q); st.cur = q; go('quote');
 }
 function openQuote(id) { const q = quotes.find(x => x.id === id); if (!q) return; st.cur = clone(q); go('quote'); }
-function newItem() {
+function newItem(cat) {
   const prev = (st.cur.items || [])[st.cur.items.length - 1];
-  const t = prev ? prev.type : 'SW2';
-  return { id: uid('i'), type: t, series: prev ? prev.series : 'O7', w: TYPES[t].w, h: TYPES[t].h, qty: 1, loc: '',
+  const t = prev && (!cat || TYPES[prev.type].cat === cat) ? prev.type : (cat === 'Door' ? 'CD1' : cat === 'Ventilator' ? 'VLE' : 'SW3M');
+  return { id: uid('i'), type: t, series: prev ? prev.series : (cat === 'Door' ? 'O7' : 'O5'), w: TYPES[t].w, h: TYPES[t].h, qty: 1, loc: '',
     colour: prev ? prev.colour : 'White', lam: prev ? prev.lam : 'one', glass: prev ? prev.glass : S.glass[0].name,
-    mesh: TYPES[t].mesh ? (S.mesh[1] || S.mesh[0]).name : 'No mesh', grill: 'No grill', hw: 'std', rate: '', note: '' };
+    louverGlass: '5MM PINHEAD GLASS', mesh: S.mesh[0].name, addMesh: false, open: 'out', extra: '', rate: '', note: '' };
 }
+const hasMesh = it => { const T = TYPES[it.type]; return T && ((T.k === 'sl' && T.nM > 0) || (it.addMesh && T.cat === 'Window' && T.k === 'cm' && T.p.some(x => SYM_OPEN.has(x[4])))); };
 
 // ---------------- rendering ----------------
 function setBar(html) { $('#bar').innerHTML = html; }
@@ -534,7 +519,7 @@ function render() {
 // ----- quotes list
 function renderList() {
   setTabs(true);
-  setBar(`<h1>Quotations<span class="sub">${esc(S.company.name || 'GrihaTech')} · Okotech profiles</span></h1>`);
+  setBar(`<h1>Quotations<span class="sub">${esc(S.company.name || 'GrihaTech')} · Okotech uPVC · EvA costing</span></h1>`);
   const ym = today().slice(0, 7);
   const month = quotes.filter(q => (q.date || '').slice(0, 7) === ym);
   const mVal = month.reduce((n, q) => n + totals(q).grand, 0);
@@ -544,10 +529,10 @@ function renderList() {
       (!qs || [q.no, q.customer.name, q.customer.phone, q.site].join(' ').toLowerCase().includes(qs)))
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.seq || 0) - (a.seq || 0));
   const counts = {}; for (const q of quotes) counts[q.status] = (counts[q.status] || 0) + 1;
-  const noCo = !S.company.address && !S.company.phone, setup = noCo || S.sample;
+  const noCo = !S.company.gstin, setup = noCo;
   $('#main').innerHTML = `
-    ${setup ? `<div class="banner warn"><div><b>Finish setup.</b> ${noCo ? 'Add your factory address, phone and GSTIN in Settings. ' : ''}${S.sample ? 'Rates are sample figures; enter your own per-sq-ft rates.' : ''}</div>
-      <button class="btn small" data-nav="${noCo ? 'settings' : 'rates'}">${noCo ? 'Open Settings' : 'Open Rates'}</button></div>` : ''}
+    ${setup ? `<div class="banner warn"><div><b>Finish setup.</b> Add your GSTIN and bank details in Settings so they print on quotations.</div>
+      <button class="btn small" data-nav="settings">Open Settings</button></div>` : ''}
     <div class="stats"><div><span>This month</span><b>${month.length}</b></div><div><span>Quoted ₹</span><b>${short(mVal)}</b></div><div><span>Approved ₹</span><b>${short(won)}</b></div></div>
     <div class="field"><input id="search" type="search" placeholder="Search customer, phone, site or quote no." value="${esc(st.q)}" aria-label="Search quotations"></div>
     <div class="chips" role="group" aria-label="Filter by status">${['All', ...STATUSES].map(s => `<button class="chip" data-status="${s}" aria-pressed="${st.status === s}">${s}${s !== 'All' && counts[s] ? ' · ' + counts[s] : ''}</button>`).join('')}</div>
@@ -556,7 +541,7 @@ function renderList() {
       return `<button class="qcard" data-open="${esc(q.id)}">
         <span class="no">${esc(q.no)}</span><span class="no" style="text-align:right">${dmy(q.date)}</span>
         <span class="cust">${esc(q.customer.name || 'Unnamed customer')}</span><span class="amt">₹${inr(t.grand)}</span>
-        <span class="meta"><span class="pill ${q.status}">${q.status}</span>${(q.items || []).length} item${(q.items || []).length === 1 ? '' : 's'} · ${f1(t.sq)} sq ft${q.site ? ' · ' + esc(q.site) : ''}</span></button>`;
+        <span class="meta"><span class="pill ${q.status}">${q.status}</span>${t.units} unit${t.units === 1 ? '' : 's'} · ${f1(t.sq)} sq ft${q.site ? ' · ' + esc(q.site) : ''}</span></button>`;
     }).join('') : (quotes.length ? `<div class="empty">No quotations match this search.</div>`
       : `<div class="empty"><b>No quotations yet</b>Tap <b style="display:inline;font-size:inherit">New quote</b> to price your first job.</div>`)}</div>
     <button class="fab" data-act="new">${ICON.plus}New quote</button>`;
@@ -588,18 +573,18 @@ function renderQuote() {
         <div class="field"><label for="q-valid">Valid for (days)</label><input id="q-valid" class="num" data-f="validDays" data-num inputmode="numeric" value="${esc(q.validDays)}"></div>
       </div>
     </section>
-    <section class="card"><div class="row" style="justify-content:space-between"><h2 class="sect">Windows & doors</h2>
+    <section class="card"><div class="row" style="justify-content:space-between"><h2 class="sect">Doors, windows & ventilators</h2>
       ${(q.items || []).length ? `<button class="btn small" data-act="reprice" title="Apply today's rates to every item">${ICON.refresh}Current rates</button>` : ''}</div>
-      ${(q.items || []).length ? `<div>${q.items.map((it, i) => itemRow(it, i)).join('')}</div>` : `<p class="note">No items yet. Add each opening with its size; the elevation and price are worked out for you.</p>`}
-      <button class="btn primary block" data-act="additem">${ICON.plus}Add window / door</button>
+      ${(q.items || []).length ? `<div>${q.items.map((it, i) => itemRow(it, i)).join('')}</div>` : `<p class="note">No items yet. Add each opening with its width and height; the elevation and price are worked out for you.</p>`}
+      <div class="addrow"><button class="btn primary" data-additem="Window">${ICON.plus}Window</button><button class="btn primary" data-additem="Ventilator">${ICON.plus}Ventilator</button><button class="btn primary" data-additem="Door">${ICON.plus}Door</button></div>
     </section>
     <section class="card"><h2>Charges & tax</h2>
       <div class="grid2">
         <div class="field"><label for="q-disc">Discount %</label><input id="q-disc" class="num" data-f="discPct" data-num inputmode="decimal" value="${esc(q.discPct)}"></div>
-        <div class="field"><label for="q-tr">Transport ₹</label><input id="q-tr" class="num" data-f="transport" data-num inputmode="numeric" value="${esc(q.transport)}"></div>
-        <label class="toggle full"><input type="checkbox" id="q-insto" data-f="installOn" data-bool ${q.installOn ? 'checked' : ''}>Include installation</label>
-        <div class="field"><label for="q-inst">Installation ₹ / sq ft</label><input id="q-inst" class="num" data-f="installRate" data-num inputmode="decimal" value="${esc(q.installRate)}"></div>
         <div class="field"><label for="q-gst">GST %</label><input id="q-gst" class="num" data-f="gstPct" data-num inputmode="decimal" value="${esc(q.gstPct)}"></div>
+        <div class="field"><label for="q-tr">Transportation ₹</label><input id="q-tr" class="num" data-f="transport" data-num inputmode="numeric" value="${esc(q.transport)}"></div>
+        <div class="field"><label for="q-ld">Loading & unloading ₹</label><input id="q-ld" class="num" data-f="loading" data-num inputmode="numeric" value="${esc(q.loading ?? 0)}"></div>
+        <p class="note full">Item prices already include fabrication and installation labour (₹${inr(S.st.fabLabour)} + ₹${inr(S.st.instLabour)} per sq ft) and ${num(S.st.profit)}% profit, as in EvA.</p>
         <label class="toggle full"><input type="checkbox" id="q-igst" data-f="igst" data-bool ${q.igst ? 'checked' : ''}>Customer is outside Bihar (charge IGST instead of CGST + SGST)</label>
       </div>
       <dl class="tot" id="tot">${totalsHtml(q)}</dl>
@@ -615,20 +600,20 @@ function itemRow(it, i) {
   const del = st.confirm === 'deli' + i;
   return `<div class="item">
     <button class="thumb" data-edit="${i}" aria-label="Edit item ${i + 1}">${svgElev(it.type, it.w, it.h, { box: 100 })}</button>
-    <button class="t" data-edit="${i}">${i + 1}. ${esc(T.short)} · ${esc(SERIES[it.series]?.name || '')}<small>${it.loc ? esc(it.loc) + ' · ' : ''}${esc(it.colour)} · ${esc(it.glass)}</small></button>
+    <button class="t" data-edit="${i}">${it.loc ? esc(it.loc) : i + 1 + '.'} ${esc(T.short)} · ${esc(SERIES[it.series]?.name || '')}<small>${esc(it.colour)} · ${esc(it.glass)}${hasMesh(it) ? ' · mesh' : ''}</small></button>
     <span class="a">₹${inr(p.total)}</span>
-    <span class="d"><span class="tag">${inr(it.w)} × ${inr(it.h)}</span>${f1(p.charge)} sq ft × ${p.qty} @ ₹${inr(p.per)}${p.hw ? ' + hw' : ''}</span>
+    <span class="d"><span class="tag">${inr(it.w)} × ${inr(it.h)}</span>${f1(p.areaSqft)} sq ft × ${p.qty} · ₹${inr(p.perSqft)}/sq ft${p.special ? ' (special)' : ''}</span>
     <span class="acts">${del ? `<span class="confirm">Remove this item?</span><button class="btn small danger" data-deli-yes="${i}">Remove</button><button class="btn small" data-act="cancel">Keep</button>`
       : `<button class="btn small" data-edit="${i}">Edit</button><button class="btn small" data-dupi="${i}">Duplicate</button><button class="btn small" data-deli="${i}">Remove</button>`}</span>
   </div>`;
 }
 function totalsHtml(q) {
   const t = totals(q);
-  const r = [[`Subtotal · ${f1(t.sq)} sq ft`, inr2(t.sub)]];
-  if (t.disc) r.push([`Discount ${num(q.discPct)}%`, '− ' + inr2(t.disc)]);
-  if (t.inst) r.push(['Installation', inr2(t.inst)]);
-  if (t.tr) r.push(['Transport', inr2(t.tr)]);
-  r.push(['Taxable value', inr2(t.taxable)]);
+  const r = [[`Basic value · ${f1(t.sq)} sq ft`, inr2(t.basic)]];
+  if (t.disc) { r.push([`Discount ${num(q.discPct)}%`, '− ' + inr2(t.disc)]); r.push(['Sub total', inr2(t.sub)]); }
+  if (t.tr) r.push(['Transportation cost', inr2(t.tr)]);
+  if (t.ld) r.push(['Loading and unloading', inr2(t.ld)]);
+  r.push(['Total project cost', inr2(t.project)]);
   if (num(q.gstPct)) { if (q.igst) r.push([`IGST ${num(q.gstPct)}%`, inr2(t.gst)]); else { r.push([`CGST ${num(q.gstPct) / 2}%`, inr2(t.gst / 2)]); r.push([`SGST ${num(q.gstPct) / 2}%`, inr2(t.gst / 2)]); } }
   if (Math.abs(t.round) >= 0.005) r.push(['Round off', (t.round > 0 ? '+ ' : '− ') + inr2(Math.abs(t.round))]);
   return r.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') +
@@ -642,61 +627,71 @@ function refreshQuoteTotals() {
 // ----- item configurator
 function renderItem() {
   setTabs(false);
-  const it = st.item, T = TYPES[it.type], s = SERIES[it.series];
+  const it = st.item, T = TYPES[it.type], s = SERIES[it.series], cat = T.cat;
   setBar(`<button class="iconbtn" data-act="back" aria-label="Back">${ICON.back}</button>
-    <h1>${st.itemIdx >= 0 ? 'Edit item ' + (st.itemIdx + 1) : 'Add window / door'}<span class="sub">${esc(st.cur.no)}</span></h1>`);
+    <h1>${st.itemIdx >= 0 ? 'Edit item ' + (st.itemIdx + 1) : 'Add ' + cat.toLowerCase()}<span class="sub">${esc(st.cur.no)}</span></h1>`);
   const opts = (list, val) => list.map(o => `<option ${o.name === val ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
-  const tiles = cat => TYPE_IDS.filter(k => TYPES[k].cat === cat).map(k =>
+  const tiles = TYPE_IDS.filter(k => TYPES[k].cat === cat).map(k =>
     `<button class="ttile" data-type="${k}" aria-pressed="${it.type === k}">${svgElev(k, TYPES[k].w, TYPES[k].h, { box: 100 })}${esc(TYPES[k].short)}</button>`).join('');
+  const canMesh = cat === 'Window' && T.k === 'cm' && T.p.some(x => SYM_OPEN.has(x[4]));
+  const meshSel = hasMesh(it);
   $('#main').innerHTML = `
-    <section class="card"><h2>Type</h2>
-      <span class="lbl">Windows</span><div class="types">${tiles('Window')}</div>
-      <span class="lbl">Doors</span><div class="types">${tiles('Door')}</div>
-    </section>
-    <section class="card"><h2>Okotech series</h2>
-      <div class="seg series" role="group" aria-label="Profile series">${SER_IDS.map(k => `<button data-series="${k}" aria-pressed="${it.series === k}">${SERIES[k].name}</button>`).join('')}</div>
-      <div class="spec"><span>Wall <b>${esc(s.wall)}</b></span><span>Section <b>${esc(s.body)}</b></span><span>Max height <b>${s.maxWin} mm</b> windows, <b>${s.maxDoor} mm</b> doors</span><span>${esc(s.reinf)}</span></div>
-    </section>
-    <section class="card"><h2>Size & details</h2>
+    <div class="seg" role="group" aria-label="Category">${CATS.map(c => `<button data-cat="${c}" aria-pressed="${cat === c}">${CAT_LABEL[c]}</button>`).join('')}</div>
+    <section class="card"><h2>Size</h2>
       <div class="grid3">
-        <div class="field"><label for="i-w">Width mm</label><input id="i-w" class="num" data-i="w" data-num inputmode="numeric" value="${esc(it.w)}"></div>
-        <div class="field"><label for="i-h">Height mm</label><input id="i-h" class="num" data-i="h" data-num inputmode="numeric" value="${esc(it.h)}"></div>
-        <div class="field"><label for="i-q">Qty</label><input id="i-q" class="num" data-i="qty" data-num inputmode="numeric" value="${esc(it.qty)}"></div>
+        <div class="field"><label for="i-w">Width mm</label><input id="i-w" class="num big" data-i="w" data-num inputmode="numeric" value="${esc(it.w)}"></div>
+        <div class="field"><label for="i-h">Height mm</label><input id="i-h" class="num big" data-i="h" data-num inputmode="numeric" value="${esc(it.h)}"></div>
+        <div class="field"><label for="i-q">Qty</label><input id="i-q" class="num big" data-i="qty" data-num inputmode="numeric" value="${esc(it.qty)}"></div>
       </div>
-      <div class="field"><label for="i-loc">Mark / location</label><input id="i-loc" data-i="loc" value="${esc(it.loc)}" placeholder="e.g. W1 · Master bedroom"></div>
+      <div class="field"><label for="i-loc">Ref / location</label><input id="i-loc" data-i="loc" value="${esc(it.loc)}" placeholder="e.g. W1 · Master bedroom"></div>
+    </section>
+    <section class="card"><h2>Type · ${esc(T.name)}</h2><div class="types">${tiles}</div></section>
+    <section class="card"><h2>Okotech system</h2>
+      <div class="seg series" role="group" aria-label="Profile series">${SER_IDS.map(k => `<button data-series="${k}" aria-pressed="${it.series === k}">${SERIES[k].name}</button>`).join('')}</div>
+      <div class="spec"><span>${T.k === 'sl' ? 'Sliding' : 'Casement'} series</span><span>Wall <b>${esc(s.wall)}</b></span><span>Max height <b>${s.maxWin} mm</b> windows, <b>${s.maxDoor} mm</b> doors</span></div>
+    </section>
+    <section class="card"><h2>Glass, mesh & finish</h2>
       <div class="grid2 stack">
-        <div class="field"><label for="i-col">Colour / lamination</label><select id="i-col" data-i="colour">${COLOURS.map(c => `<option ${c === it.colour ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-        <div class="field"><label for="i-lam">Laminated on</label><select id="i-lam" data-i="lam" ${it.colour === 'White' ? 'disabled' : ''}><option value="one" ${it.lam !== 'both' ? 'selected' : ''}>One side</option><option value="both" ${it.lam === 'both' ? 'selected' : ''}>Both sides</option></select></div>
         <div class="field"><label for="i-gl">Glass</label><select id="i-gl" data-i="glass">${opts(S.glass, it.glass)}</select></div>
-        <div class="field"><label for="i-me">Mesh</label><select id="i-me" data-i="mesh">${opts(S.mesh, it.mesh)}</select></div>
-        <div class="field"><label for="i-gr">Grill</label><select id="i-gr" data-i="grill">${opts(S.grill, it.grill)}</select></div>
-        <div class="field"><label for="i-hw">Hardware</label><select id="i-hw" data-i="hw"><option value="std" ${it.hw !== 'prem' ? 'selected' : ''}>Standard</option><option value="prem" ${it.hw === 'prem' ? 'selected' : ''}>Premium (+₹${inr(S.hwPrem)} per unit)</option></select></div>
-        <div class="field"><label for="i-rate">Special rate ₹/sq ft</label><input id="i-rate" class="num" data-i="rate" data-num inputmode="decimal" value="${esc(it.rate)}" placeholder="Rate list: ${inr((S.rates[it.type] || {})[it.series])}"><span class="hint">Leave empty to use the rate list.</span></div>
-        <div class="field"><label for="i-note">Item note</label><input id="i-note" data-i="note" value="${esc(it.note)}" placeholder="Printed under the item"></div>
+        ${T.louver ? `<div class="field"><label for="i-lg">Louver blades</label><select id="i-lg" data-i="louverGlass">${opts(S.glass, it.louverGlass || '5MM PINHEAD GLASS')}</select></div>` : ''}
+        ${canMesh ? `<label class="toggle full"><input type="checkbox" data-i="addMesh" data-bool ${it.addMesh ? 'checked' : ''}>Add mesh shutter</label>` : ''}
+        ${meshSel ? `<div class="field"><label for="i-me">Mesh</label><select id="i-me" data-i="mesh">${opts(S.mesh, it.mesh)}</select></div>` : ''}
+        ${T.open ? `<div class="field"><label for="i-op">Opening</label><select id="i-op" data-i="open"><option value="out" ${it.open !== 'in' ? 'selected' : ''}>Outward</option><option value="in" ${it.open === 'in' ? 'selected' : ''}>Inward</option></select></div>` : ''}
+        <div class="field"><label for="i-col">Colour / lamination</label><select id="i-col" data-i="colour">${COLOURS.map(c => `<option ${c === it.colour ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+        <div class="field"><label for="i-lam">Laminated on</label><select id="i-lam" data-i="lam" ${it.colour === 'White' ? 'disabled' : ''}><option value="one" ${it.lam !== 'both' ? 'selected' : ''}>One side (+${num(S.st.lamOne)}% profile)</option><option value="both" ${it.lam === 'both' ? 'selected' : ''}>Both sides (+${num(S.st.lamBoth)}% profile)</option></select></div>
       </div>
     </section>
-    <section class="card"><h2>Elevation & price</h2><div id="ipv">${itemPreview(it)}</div></section>
+    <section class="card"><h2>Price adjustments</h2>
+      <div class="grid2 stack">
+        <div class="field"><label for="i-ex">Extra cost ₹ per unit</label><input id="i-ex" class="num" data-i="extra" data-num inputmode="decimal" value="${esc(it.extra)}" placeholder="0"><span class="hint">Grill, coupling, special hardware…</span></div>
+        <div class="field"><label for="i-rate">Special rate ₹/sq ft</label><input id="i-rate" class="num" data-i="rate" data-num inputmode="decimal" value="${esc(it.rate)}" placeholder="Costed"><span class="hint">Leave empty to use the costing.</span></div>
+        <div class="field full"><label for="i-note">Item note</label><input id="i-note" data-i="note" value="${esc(it.note)}" placeholder="Printed under the item"></div>
+      </div>
+    </section>
+    <section class="card"><h2>Elevation & costing</h2><div id="ipv">${itemPreview(it)}</div></section>
     <div class="stickyact"><div class="in"><div class="total"><span>Item total</span><b id="itot">₹${inr(priceItem(it, true).total)}</b></div>
-      <button class="btn" data-act="back">Cancel</button><button class="btn primary" data-act="saveitem">${st.itemIdx >= 0 ? 'Update item' : 'Add to quote'}</button></div></div>`;
+      <button class="btn" data-act="back">Cancel</button><button class="btn primary" data-act="saveitem">${st.itemIdx >= 0 ? 'Update' : 'Add to quote'}</button></div></div>`;
 }
 function itemPreview(it) {
-  const p = priceItem(it, true), w = warnings(it);
-  const r = [['Rate list' + (num(it.rate) > 0 ? ' (special)' : ''), p.base]];
-  if (p.lam) r.push([`Lamination, ${it.lam === 'both' ? 'both sides' : 'one side'}`, p.lam]);
-  if (p.gl) r.push([it.glass, p.gl]);
-  if (p.me) r.push([it.mesh, p.me]);
-  if (p.gr) r.push([it.grill, p.gr]);
+  const p = priceItem(it, true), w = warnings(it), h = p.heads;
+  const r = [['Profile' + (h.lamination ? ' (incl. lamination)' : ''), h.profile], [`Profile wastage ${num(S.st.profWaste)}%`, h.profWaste],
+    [`Reinforcement ${f1(p.riKg)} kg`, h.ri], [`RI wastage ${num(S.st.riWaste)}%`, h.riWaste], ['Hardware & accessories', h.hardware],
+    ['Glass', h.glass], [`Glass wastage ${num(S.st.glassWaste)}%`, h.glassWaste]];
+  if (h.mesh) r.push(['Mesh', h.mesh]);
   return `${w.length ? `<div class="warnlist">${w.map(x => `<div class="banner warn">${esc(x)}</div>`).join('')}</div>` : ''}
     <div class="preview">
       <div class="elev-box">${svgElev(it.type, it.w, it.h, { box: 160, dims: true })}</div>
       <dl class="brk">
         ${r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${inr(v)}</dd>`).join('')}
-        <dt class="sum">Rate per sq ft</dt><dd class="sum">₹${inr(p.per)}</dd>
-        <dt>Actual area</dt><dd>${f1(p.area)} sq ft</dd>
-        <dt>Chargeable${p.charge > p.area + .05 ? ` (min ${f1(p.min)})` : ''}</dt><dd>${f1(p.charge)} sq ft</dd>
-        ${p.hw ? `<dt>Premium hardware</dt><dd>${inr(p.hw)}</dd>` : ''}
-        <dt class="sum">Per unit</dt><dd class="sum">₹${inr(p.unit)}</dd>
-        <dt>× ${p.qty}</dt><dd class="sum">₹${inr(p.total)}</dd>
+        <dt class="sum">Total raw material</dt><dd class="sum">${inr(h.rawMat)}</dd>
+        <dt>Fabrication labour</dt><dd>${inr(h.fab)}</dd>
+        <dt>Installation labour</dt><dd>${inr(h.inst)}</dd>
+        <dt>Profit ${num(S.st.profit)}%</dt><dd>${inr(h.profit)}</dd>
+        ${h.extra ? `<dt>Extra cost</dt><dd>${inr(h.extra)}</dd>` : ''}
+        <dt class="sum">Price per unit${p.special ? ' (special rate)' : ''}</dt><dd class="sum">₹${inr2(p.unit)}</dd>
+        <dt>Area</dt><dd>${f1(p.areaSqft)} sq ft · ${p.areaSqm.toFixed(3)} sq m</dd>
+        <dt>Rate</dt><dd>₹${inr(p.perSqft)}/sq ft · ₹${inr(p.perSqm)}/sq m</dd>
+        <dt>× ${p.qty}</dt><dd class="sum">₹${inr2(p.total)}</dd>
       </dl>
     </div>`;
 }
@@ -705,36 +700,49 @@ function refreshItemPreview() {
   const t = $('#itot'); if (t) t.textContent = '₹' + inr(priceItem(st.item, true).total);
 }
 
-// ----- rates
+// ----- rates (same masters as EvA: price structure, profile, RI, hardware, glass, mesh)
 function renderRates() {
   setTabs(true);
-  setBar(`<h1>Rates<span class="sub">₹ per sq ft · saved automatically</span></h1>`);
-  const lst = (key, title) => `<section class="card"><h2>${title} · ₹ per sq ft extra</h2><div class="lst">
-      ${S[key].map((o, i) => `<div class="r"><input aria-label="${title} name" data-list="${key}" data-li="${i}" data-lk="name" value="${esc(o.name)}"><input class="num" aria-label="Rate" data-list="${key}" data-li="${i}" data-lk="rate" inputmode="decimal" value="${esc(o.rate)}"><button class="iconbtn" data-lrm="${key}" data-li="${i}" aria-label="Remove ${esc(o.name)}" ${S[key].length < 2 ? 'disabled' : ''}>${ICON.trash}</button></div>`).join('')}
-      <button class="btn small" data-ladd="${key}" style="align-self:flex-start">${ICON.plus}Add option</button></div></section>`;
-  const rows = cat => TYPE_IDS.filter(k => TYPES[k].cat === cat).map(k => `<tr><td>${esc(TYPES[k].name)}</td>${SER_IDS.map(s => `<td><input class="num" inputmode="decimal" aria-label="${esc(TYPES[k].short)} ${SERIES[s].name}" data-rate="${k}.${s}" value="${esc(S.rates[k][s])}"></td>`).join('')}</tr>`).join('');
+  setBar(`<h1>Rates<span class="sub">EvA rate master · saved automatically</span></h1>`);
+  const fld = (key, label, unit) => `<div class="field"><label for="st-${key}">${label}</label><input id="st-${key}" class="num" data-st="${key}" inputmode="decimal" value="${esc(S.st[key])}"><span class="hint">${unit}</span></div>`;
+  const est = '<span class="est" title="Not in your EvA rate list — check this rate">check</span>';
+  const lst = (key, title, unit) => `<section class="card"><h2>${title} · ${unit}</h2><div class="lst">
+      ${S[key].map((o, i) => `<div class="r"><input aria-label="${title} name" data-list="${key}" data-li="${i}" data-lk="name" value="${esc(o.name)}"><input class="num" aria-label="Rate" data-list="${key}" data-li="${i}" data-lk="rate" inputmode="decimal" value="${esc(o.rate)}"><span>${o.est ? est : ''}</span><button class="iconbtn" data-lrm="${key}" data-li="${i}" aria-label="Remove ${esc(o.name)}" ${S[key].length < 2 ? 'disabled' : ''}>${ICON.trash}</button></div>`).join('')}
+      <button class="btn small" data-ladd="${key}" style="align-self:flex-start">${ICON.plus}Add</button></div></section>`;
   $('#main').innerHTML = `
-    ${S.sample ? `<div class="banner warn"><div><b>These are sample rates.</b> Okotech does not publish prices. Replace them with your factory's selling rates; this notice goes away after your first change.</div></div>` : ''}
-    <section class="card"><h2>Base rate · ₹ per sq ft · white, 5 mm clear glass, standard hardware</h2>
-      <div class="rt"><table><thead><tr><th>Type</th>${SER_IDS.map(s => `<th class="s">${SERIES[s].name}</th>`).join('')}</tr></thead>
-      <tbody><tr><td class="cat" colspan="4">Windows</td></tr>${rows('Window')}<tr><td class="cat" colspan="4">Doors</td></tr>${rows('Door')}</tbody></table></div>
-    </section>
-    <section class="card"><h2>Add-ons & rules</h2>
+    <div class="banner info"><div>Ö5 rates are from your EvA rate master, and the app matches EvA's prices for the Mukesh Ji quote to within ₹5 per window. Rates marked ${est} were not in that list and are estimates — set them to your figures.</div></div>
+    <section class="card"><h2>Project price structure</h2>
       <div class="grid2">
-        <div class="field"><label for="r-l1">Lamination one side ₹/sq ft</label><input id="r-l1" class="num" data-set="lamOne" inputmode="decimal" value="${esc(S.lamOne)}"></div>
-        <div class="field"><label for="r-l2">Lamination both sides ₹/sq ft</label><input id="r-l2" class="num" data-set="lamBoth" inputmode="decimal" value="${esc(S.lamBoth)}"></div>
-        <div class="field"><label for="r-hw">Premium hardware ₹/unit</label><input id="r-hw" class="num" data-set="hwPrem" inputmode="decimal" value="${esc(S.hwPrem)}"></div>
-        <div class="field"><label for="r-min">Minimum chargeable sq ft per unit</label><input id="r-min" class="num" data-set="minArea" inputmode="decimal" value="${esc(S.minArea)}"></div>
-        <div class="field"><label for="r-inst">Installation ₹/sq ft (new quotes)</label><input id="r-inst" class="num" data-set="installRate" inputmode="decimal" value="${esc(S.installRate)}"></div>
+        ${fld('profWaste', 'Profile wastage', '%')}${fld('riWaste', 'RI wastage', '%')}${fld('glassWaste', 'Glass wastage', '%')}${fld('riRate', 'Reinforcement rate', '₹ per kg')}
+        ${fld('fabLabour', 'Fabrication labour', '₹ per sq ft')}${fld('instLabour', 'Installation labour', '₹ per sq ft')}${fld('profit', 'Profit', '%')}${fld('gst', 'GST (new quotes)', '%')}
+        ${fld('transport', 'Transportation (new quotes)', '₹ lump sum')}${fld('loading', 'Loading & unloading (new quotes)', '₹ lump sum')}
+        ${fld('lamOne', 'Lamination one side', '% on profile cost')}${fld('lamBoth', 'Lamination both sides', '% on profile cost')}${fld('panelRate', 'PVC door panel', '₹ per sq m')}
       </div>
-      <p class="note">Rates are copied into each item when you add it, so later rate changes don't alter quotes already sent. Use “Current rates” inside a quote to re-price it.</p>
     </section>
-    ${lst('glass', 'Glass')}${lst('mesh', 'Mesh')}${lst('grill', 'Grill')}
+    <section class="card"><h2>Profile rate · ₹ per metre</h2>
+      <div class="rt"><table><thead><tr><th>Profile</th>${SER_IDS.map(k => `<th class="s">${SERIES[k].name}</th>`).join('')}</tr></thead><tbody>
+      ${E.ROLE_IDS.map(r => `<tr><td>${esc(E.PROFILE_ROLES[r])}</td>${SER_IDS.map(k => `<td><input class="num${isEst(k, r) ? ' est-in' : ''}" inputmode="decimal" aria-label="${esc(E.PROFILE_ROLES[r])} ${SERIES[k].name}" data-prof="${k}.${r}" value="${esc(S.profiles[k][r])}"></td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+      <p class="note">Shaded cells are estimates (Ö7 and Ö10 are scaled from Ö5; EvA priced Ö7 about 11% above Ö5).</p>
+    </section>
+    <section class="card"><h2>Reinforcement · kg per metre</h2>
+      <div class="rt"><table><thead><tr><th>Steel in</th>${SER_IDS.map(k => `<th class="s">${SERIES[k].name}</th>`).join('')}</tr></thead><tbody>
+      ${Object.entries(E.RI_ROLES).map(([r, n]) => `<tr><td>${n}</td>${SER_IDS.map(k => `<td><input class="num" inputmode="decimal" data-ri="${k}.${r}" value="${esc(S.ri[k][r])}"></td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+    </section>
+    <section class="card"><h2>Hardware sets · ₹</h2><div class="lst">
+      ${S.hw.map((h, i) => `<div class="r hw"><span>${esc(h.name)}</span><input class="num" aria-label="${esc(h.name)} rate" data-hw="${i}" inputmode="decimal" value="${esc(h.rate)}"><span>${h.est ? est : ''}</span></div>`).join('')}
+    </div></section>
+    <section class="card"><h2>Gaskets, wool pile, screws & packers</h2>
+      <div class="rt"><table><thead><tr><th></th><th class="s">Sliding</th><th class="s">Casement</th></tr></thead><tbody>
+      ${[['frame', '₹ per m of frame'], ['sash', '₹ per m of sash'], ['glass', '₹ per sq m of glass']].map(([r, n]) => `<tr><td>${n}</td>${['sl', 'cm'].map(k => `<td><input class="num" inputmode="decimal" data-cons="${k}.${r}" value="${esc(S.cons[k][r])}"></td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+    </section>
+    ${lst('glass', 'Glass', '₹ per sq m')}${lst('mesh', 'Mesh', '₹ per sq m')}
     <section class="card"><h2>Okotech profile series</h2>
       ${SER_IDS.map(k => { const s = SERIES[k]; return `<div class="series-card"><span class="nm">${s.name}</span><dl>
-        <dt>Wall</dt><dd>${esc(s.wall)}</dd><dt>Section</dt><dd>${esc(s.body)}</dd><dt>Max height</dt><dd>Windows ${s.maxWin} mm · Doors ${s.maxDoor} mm</dd><dt>Steel</dt><dd>${esc(s.reinf)}</dd></dl>
+        <dt>Wall</dt><dd>${esc(s.wall)}</dd><dt>Section</dt><dd>${esc(s.body)}</dd><dt>Max height</dt><dd>Windows ${s.maxWin} mm · Doors ${s.maxDoor} mm</dd></dl>
         <p class="note" style="grid-column:2">${esc(s.use)}</p></div>`; }).join('')}
-      <p class="note">From okotech.in. All series are lead-free uPVC. Laminations: Golden Oak, Walnut, Rustic Oak, Dark Oak, Mahogany, Grey, Black. Sliding systems in 2, 3 and 4 track.</p>
     </section>`;
 }
 
@@ -761,7 +769,6 @@ function renderSettings() {
       <div class="grid2">
         <div class="field"><label for="s-pre">Number prefix</label><input id="s-pre" data-set="prefix" data-str value="${esc(S.prefix)}"></div>
         <div class="field"><label for="s-seq">Next number</label><input id="s-seq" class="num" data-set="nextSeq" inputmode="numeric" value="${esc(S.nextSeq)}"></div>
-        <div class="field"><label for="s-gstp">Default GST %</label><input id="s-gstp" class="num" data-set="gstPct" inputmode="decimal" value="${esc(S.gstPct)}"></div>
         <div class="field"><label for="s-val">Valid for (days)</label><input id="s-val" class="num" data-set="validDays" inputmode="numeric" value="${esc(S.validDays)}"></div>
         <p class="note full">Next quotation: <span class="mono">${esc(quoteNo(Math.round(num(S.nextSeq)) || 1, today()))}</span></p>
       </div>
@@ -776,7 +783,7 @@ function renderSettings() {
         <label class="btn" for="s-imp">Restore from backup</label><input id="s-imp" type="file" accept=".json,application/json" hidden></div>
     </section>
     <section class="card"><h2>About</h2>
-      <p class="note">GrihaTech v1.0 · Okotech profile data from okotech.in (Ö5, Ö7, Ö10 series). Profile specifications can change; confirm limits with Okotech for unusual sizes.</p>
+      <p class="note">GrihaTech v2.0 · costing follows evaERP's project price structure · Okotech profile data from okotech.in (Ö5, Ö7, Ö10 series). Profile specifications can change; confirm limits with Okotech for unusual sizes.</p>
     </section>`;
 }
 
@@ -797,26 +804,33 @@ document.addEventListener('click', e => {
   if (d.type) {
     const it = st.item, old = TYPES[it.type], nt = TYPES[d.type];
     if (old.cat !== nt.cat || (num(it.w) === old.w && num(it.h) === old.h)) { it.w = nt.w; it.h = nt.h; }
-    if (nt.mesh && it.mesh === 'No mesh') it.mesh = (S.mesh[1] || S.mesh[0]).name;
+    if (d.type === 'LSD' && it.series === 'O5') it.series = 'O10';
     it.type = d.type; renderItem(); return;
   }
+  if (d.cat) {
+    const it = st.item; if (TYPES[it.type].cat === d.cat) return;
+    const t = d.cat === 'Door' ? 'CD1' : d.cat === 'Ventilator' ? 'VLE' : 'SW3M';
+    it.type = t; it.w = TYPES[t].w; it.h = TYPES[t].h; if (d.cat === 'Door' && it.series === 'O5') it.series = 'O7';
+    renderItem(); return;
+  }
+  if (d.additem) { st.itemIdx = -1; st.item = newItem(d.additem); go('item'); return; }
   if (d.series) { st.item.series = d.series; renderItem(); return; }
-  if (d.ladd) { S[d.ladd].push({ name: 'New option', rate: 0 }); S.sample = false; persistSettings(); renderRates(); return; }
-  if (d.lrm) { if (S[d.lrm].length > 1) { S[d.lrm].splice(+d.li, 1); S.sample = false; persistSettings(); renderRates(); } return; }
+  if (d.ladd) { S[d.ladd].push({ name: 'New ' + d.ladd, rate: 0 }); persistSettings(); renderRates(); return; }
+  if (d.lrm) { if (S[d.lrm].length > 1) { S[d.lrm].splice(+d.li, 1); persistSettings(); renderRates(); } return; }
   switch (d.act) {
     case 'new': newQuote(); break;
     case 'back': back(); break;
     case 'cancel': st.confirm = null; render(); break;
-    case 'additem': st.itemIdx = -1; st.item = newItem(); go('item'); break;
+    case 'additem': st.itemIdx = -1; st.item = newItem('Window'); go('item'); break;
     case 'saveitem': {
       const it = st.item;
       it.w = Math.round(num(it.w)); it.h = Math.round(num(it.h)); it.qty = Math.max(1, Math.round(num(it.qty)) || 1);
       if (it.w <= 0 || it.h <= 0) { toast('Enter width and height in millimetres.'); break; }
-      it.snap = liveSnap(it);
+      it.calc = E.cost(fixItem(it), rateSet());
       if (st.itemIdx >= 0) st.cur.items[st.itemIdx] = it; else st.cur.items.push(it);
       st.item = null; persistQuote(st.cur); go('quote'); break;
     }
-    case 'reprice': st.cur.items.forEach(it => { it.snap = liveSnap(it); }); persistQuote(st.cur); renderQuote(); toast("Re-priced with today's rates."); break;
+    case 'reprice': st.cur.items.forEach(it => { it.calc = E.cost(fixItem(it), rateSet()); }); persistQuote(st.cur); renderQuote(); toast("Re-priced with today's rates."); break;
     case 'pdf': sharePdf(st.cur); break;
     case 'dup': {
       const src = st.cur; leaveQuote();
@@ -853,15 +867,21 @@ document.addEventListener('input', e => {
     setPath(st.cur, d.f, v); persistQuote(st.cur); refreshQuoteTotals(); return;
   }
   if (d.i && st.item) {
-    st.item[d.i] = d.num !== undefined ? (el.value === '' ? '' : num(el.value)) : el.value;
+    st.item[d.i] = d.bool !== undefined ? el.checked : d.num !== undefined ? (el.value === '' ? '' : num(el.value)) : el.value;
     if (d.i === 'colour') { const lam = $('#i-lam'); if (lam) lam.disabled = el.value === 'White'; }
-    if (d.i === 'series' || d.i === 'type') renderItem(); else refreshItemPreview();
+    if (d.i === 'addMesh') renderItem(); else refreshItemPreview();
     return;
   }
-  if (d.rate) { const [k, s] = d.rate.split('.'); S.rates[k][s] = num(el.value); S.sample = false; persistSettings(); return; }
-  if (d.set) { S[d.set] = d.str !== undefined ? el.value : num(el.value); if (['lamOne', 'lamBoth', 'hwPrem', 'minArea', 'installRate'].includes(d.set)) S.sample = false; persistSettings(); return; }
+  if (d.prof) { const [k, r] = d.prof.split('.'); S.profiles[k][r] = num(el.value);
+    if (S.profEst[k] === 'all') { S.profEst[k] = Object.fromEntries(E.ROLE_IDS.map(x => [x, 1])); }
+    if (S.profEst[k]) delete S.profEst[k][r]; el.classList.remove('est-in'); persistSettings(); return; }
+  if (d.ri) { const [k, r] = d.ri.split('.'); S.ri[k][r] = num(el.value); persistSettings(); return; }
+  if (d.cons) { const [k, r] = d.cons.split('.'); S.cons[k][r] = num(el.value); persistSettings(); return; }
+  if (d.hw) { const h = S.hw[+d.hw]; if (h) { h.rate = num(el.value); h.est = false; } persistSettings(); return; }
+  if (d.st) { S.st[d.st] = num(el.value); persistSettings(); return; }
+  if (d.set) { S[d.set] = d.str !== undefined ? el.value : num(el.value); persistSettings(); return; }
   if (d.co) { S.company[d.co] = d.co === 'gstin' ? el.value.toUpperCase() : el.value; persistSettings(); return; }
-  if (d.list) { const o = S[d.list][+d.li]; if (o) { o[d.lk] = d.lk === 'rate' ? num(el.value) : el.value; S.sample = false; persistSettings(); } return; }
+  if (d.list) { const o = S[d.list][+d.li]; if (o) { o[d.lk] = d.lk === 'rate' ? num(el.value) : el.value; if (d.lk === 'rate') o.est = false; persistSettings(); } return; }
 });
 document.addEventListener('change', e => {
   const el = e.target;

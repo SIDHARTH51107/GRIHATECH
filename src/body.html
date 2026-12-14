@@ -177,7 +177,13 @@ input.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .rt td.cat{font-family:var(--f-disp);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-size:13px;padding-top:12px}
 .rt input{padding:7px 8px;text-align:right;width:84px}
 .lst{display:flex;flex-direction:column;gap:8px}
-.lst .r{display:grid;grid-template-columns:1fr 96px 40px;gap:8px;align-items:center}
+.lst .r{display:grid;grid-template-columns:1fr 96px 44px 40px;gap:8px;align-items:center}
+.lst .r.hw{grid-template-columns:1fr 96px 44px;font-size:14px}
+.est{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:1px 5px}
+.rt input.est-in{background:var(--warn-soft);border-color:var(--warn-soft)}
+.addrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.addrow .btn{padding:10px 6px}
+input.num.big{font-size:20px;font-weight:500;padding:12px 10px}
 .lst .r input.num{text-align:right}
 .series-card{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
 .series-card:first-of-type{border-top:0;padding-top:0}

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.0.${{ github.run_number }}
+      TAG: v2.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -41,7 +41,7 @@ jobs:
           } 2>&1 | tee build.log
       - name: Publish release
         run: |
-          gh release create "$TAG" GrihaTech.apk --title "GrihaTech 1.0.${{ github.run_number }}" \
+          gh release create "$TAG" GrihaTech.apk --title "GrihaTech 2.0.${{ github.run_number }}" \
             --notes "Download GrihaTech.apk on your Android phone and open it to install."
       - name: Publish build log on failure
         if: failure()
