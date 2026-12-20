@@ -188,10 +188,15 @@ function totals(q) {
 function warnings(it) {
   const out = [], s = SERIES[it.series], t = TYPES[it.type]; if (!s || !t) return out;
   const isDoor = t.cat === 'Door', max = isDoor ? s.maxDoor : s.maxWin;
-  if (num(it.h) > max) {
-    const better = SER_IDS.find(k => (isDoor ? SERIES[k].maxDoor : SERIES[k].maxWin) >= num(it.h));
-    out.push(`Okotech lists ${s.name} ${isDoor ? 'doors' : 'windows'} up to ${max} mm high. This is ${inr(it.h)} mm.` + (better ? ` Use ${SERIES[better].name}.` : ' This is above every series limit; check with Okotech.'));
+  const fxp = E.fixedParts(it), hOpen = fxp.any ? fxp.core.h : num(it.h);   // the limit is for the openable part
+  if (hOpen > max) {
+    const better = SER_IDS.find(k => (isDoor ? SERIES[k].maxDoor : SERIES[k].maxWin) >= hOpen);
+    out.push(`Okotech lists ${s.name} ${isDoor ? 'doors' : 'windows'} up to ${max} mm high. This is ${inr(hOpen)} mm${fxp.any ? ' (openable part)' : ''}.` + (better ? ` Use ${SERIES[better].name}.` : ' This is above every series limit; check with Okotech.'));
   }
+  const f = E.fixedParts(it);
+  if (f.t !== Math.round(num(it.fxT)) || f.b !== Math.round(num(it.fxB)) || f.l !== Math.round(num(it.fxL)) || f.r !== Math.round(num(it.fxR)))
+    out.push(`The fixed parts are bigger than this size allows. The app has reduced them to ${fxText(it)} so the openable part is at least ${E.MIN_CORE} mm.`);
+  else if (f.any && (f.core.w < 400 || f.core.h < 400)) out.push(`The openable part is only ${inr(f.core.w)} × ${inr(f.core.h)} mm. Check the fixed sizes.`);
   if (num(it.w) < 300 || num(it.h) < 300) out.push('Size looks small. Check width and height are in millimetres.');
   if (num(it.w) > 5500 || num(it.h) > 3200) out.push('Size is above about 18 ft × 10 ft, the largest Ö10 configuration Okotech lists.');
   return out;
@@ -216,9 +221,17 @@ function words(n) {
 const quoteNo = (seq, date) => `${S.prefix || 'QT'}/${fy(date)}/${String(seq).padStart(3, '0')}`;
 
 // ---------------- elevation drawing (shared by screen SVG and PDF) ----------------
-function drawElev(G, typeId, x, y, W, H) {
+// it (optional): the item, so fixed parts added with fxT/fxB/fxL/fxR are drawn round the chosen type
+function drawElev(G, typeId, x, y, W, H, it, ftIn) {
   const T = TYPES[typeId]; if (!T) return;
-  const ft = Math.min(W, H) * 0.07;
+  const fx = it ? E.fixedParts(it) : null;
+  if (fx && fx.any && num(it.w) > 0 && num(it.h) > 0) {
+    const kx = W / num(it.w), ky = H / num(it.h), ftF = Math.min(W, H) * 0.07;
+    for (const [rx, ry, rw, rh] of fx.rects) drawFixed(G, x + rx * kx, y + ry * ky, rw * kx, rh * ky, ftF);
+    drawElev(G, typeId, x + fx.core.x * kx, y + fx.core.y * ky, fx.core.w * kx, fx.core.h * ky, null, ftF);
+    return;
+  }
+  const ft = ftIn ? Math.min(ftIn, Math.min(W, H) * 0.12) : Math.min(W, H) * 0.07;
   G.rect(x, y, W, H, 'frame');
   const ix = x + ft, iy = y + ft, iw = W - 2 * ft, ih = H - 2 * ft;
   G.rect(ix, iy, iw, ih, 'inner');
@@ -254,14 +267,32 @@ function drawElev(G, typeId, x, y, W, H) {
     }
   }
 }
+function drawFixed(G, x, y, W, H, ftF) {
+  const ft = Math.min(ftF, Math.min(W, H) * 0.2);
+  G.rect(x, y, W, H, 'frame');
+  G.rect(x + ft, y + ft, W - 2 * ft, H - 2 * ft, 'glass');
+  G.text(x + W / 2, y + H / 2, 'F', Math.max(1.2, Math.min(W, H) * 0.42), 'label');
+}
+// "top 450 · right 600 mm" for the fixed parts of an item, '' if none
+function fxText(it) {
+  const f = E.fixedParts(it); if (!f.any) return '';
+  return [['top', f.t], ['bottom', f.b], ['left', f.l], ['right', f.r]].filter(x => x[1]).map(([k, v]) => `${k} ${inr(v)}`).join(' · ') + ' mm';
+}
+function fxShort(it) {
+  const f = E.fixedParts(it); if (!f.any) return '';
+  const s = [['top', f.t], ['bottom', f.b], ['left', f.l], ['right', f.r]].filter(x => x[1]).map(x => x[0]);
+  return ' + fixed ' + (s.length > 1 ? s.slice(0, -1).join(', ') + ' & ' + s[s.length - 1] : s[0]);
+}
 function fitBox(w, h, maxW, maxH) {
   let ar = num(w) > 0 && num(h) > 0 ? num(w) / num(h) : 1; ar = Math.min(4, Math.max(0.25, ar));
   let W = maxW, H = W / ar; if (H > maxH) { H = maxH; W = H * ar; } return { W, H };
 }
 function svgElev(typeId, w, h, opt = {}) {
-  const box = opt.box || 100, dims = !!opt.dims;
+  const box = opt.box || 100, dims = !!opt.dims, it = opt.it || null;
+  const fx = it ? E.fixedParts(it) : null;
+  const vChain = dims && fx && (fx.t || fx.b), hChain = dims && fx && (fx.l || fx.r);
   const { W, H } = fitBox(w, h, box, box * 0.82);
-  const padL = dims ? 22 : 1, padB = dims ? 20 : 1, padT = 1, padR = 1;
+  const padL = dims ? 22 : 1, padB = dims ? 20 : 1, padT = hChain ? 19 : 1, padR = vChain ? 20 : 1;
   const out = [];
   const G = {
     rect: (x, y, ww, hh, r) => out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, ww).toFixed(2)}" height="${Math.max(0, hh).toFixed(2)}" class="e-${r}"/>`),
@@ -269,7 +300,28 @@ function svgElev(typeId, w, h, opt = {}) {
     text: (x, y, s, sz, r) => out.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${sz.toFixed(1)}" text-anchor="middle" dominant-baseline="central" class="e-${r}">${esc(s)}</text>`),
     circle: (x, y, rr, r) => out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${rr.toFixed(2)}" class="e-${r}"/>`)
   };
-  drawElev(G, typeId, padL, padT, W, H);
+  drawElev(G, typeId, padL, padT, W, H, it);
+  if (vChain) {   // fixed top / bottom sizes on the right
+    const xr = padL + W + 7, ky = H / num(h);
+    const segs = [fx.t, fx.core.h, fx.b].filter(v => v > 0);
+    let yy = padT; G.line(xr, padT, xr, padT + H, 'dim'); G.line(xr - 3, yy, xr + 3, yy, 'dim');
+    for (const v of segs) {
+      const y2 = yy + v * ky; G.line(xr - 3, y2, xr + 3, y2, 'dim');
+      const ym = (yy + y2) / 2;
+      out.push(`<text x="${(xr + 6).toFixed(1)}" y="${ym.toFixed(1)}" font-size="6" text-anchor="middle" transform="rotate(-90 ${(xr + 6).toFixed(1)} ${ym.toFixed(1)})" class="e-dimt">${inr(v)}</text>`);
+      yy = y2;
+    }
+  }
+  if (hChain) {   // fixed left / right sizes along the top
+    const yt = padT - 8, kx = W / num(w);
+    const segs = [fx.l, fx.core.w, fx.r].filter(v => v > 0);
+    let xx = padL; G.line(padL, yt, padL + W, yt, 'dim'); G.line(xx, yt - 3, xx, yt + 3, 'dim');
+    for (const v of segs) {
+      const x2 = xx + v * kx; G.line(x2, yt - 3, x2, yt + 3, 'dim');
+      out.push(`<text x="${((xx + x2) / 2).toFixed(1)}" y="${(yt - 4).toFixed(1)}" font-size="6" text-anchor="middle" class="e-dimt">${inr(v)}</text>`);
+      xx = x2;
+    }
+  }
   if (dims) {
     const yb = padT + H + 8;
     G.line(padL, yb, padL + W, yb, 'dim'); G.line(padL, yb - 3, padL, yb + 3, 'dim'); G.line(padL + W, yb - 3, padL + W, yb + 3, 'dim');
@@ -353,6 +405,7 @@ function buildPdf(q) {
       [`Okotech ${SERIES[it.series]?.name || ''} ${T.k === 'sl' ? 'sliding' : 'casement'} series · ${it.colour}${it.colour !== 'White' ? (it.lam === 'both' ? ' (both sides)' : ' (one side)') : ''}`, 'normal'],
       [`Glass: ${it.glass}${hasMesh(it) ? ' · Mesh: ' + it.mesh : ''}${T.louver ? ' · Louvers: ' + (it.louverGlass || '5MM PINHEAD GLASS') : ''}`, 'normal']
     ];
+    if (fxText(it)) lines.push([`Fixed glass: ${fxText(it)}${it.fxGlass && it.fxGlass !== it.glass ? ' · ' + it.fxGlass : ''}`, 'normal']);
     if (T.open) lines.push([`Opening: ${it.open === 'in' ? 'Inward' : 'Outward'}`, 'normal']);
     if (it.loc) lines.unshift([`${it.loc}`, 'bolditalic']);
     if (it.note) lines.push([it.note, 'italic']);
@@ -363,7 +416,7 @@ function buildPdf(q) {
     if (y + rowH > PH - M - footerSpace) newPage();
     font(9, 'normal', MUTED); doc.text(String(i + 1), col.no + 1, y + 4);
     const fb = fitBox(it.w, it.h, 26, 22);
-    drawElev(PG, it.type, col.el + (26 - fb.W) / 2, y + 1 + (22 - fb.H) / 2, fb.W, fb.H);
+    drawElev(PG, it.type, col.el + (26 - fb.W) / 2, y + 1 + (22 - fb.H) / 2, fb.W, fb.H, it);
     let ty = y + 3.5;
     for (const [ls, f] of wrapped) { font(8.5, f, f === 'normal' ? MUTED : INK); for (const l of ls) { doc.text(l, col.desc, ty); ty += 3.7; } }
     font(9.5, 'bold'); doc.text(`${inr(it.w)} × ${inr(it.h)}`, col.size, y + 4);
@@ -497,7 +550,8 @@ function newItem(cat) {
   const t = prev && (!cat || TYPES[prev.type].cat === cat) ? prev.type : (cat === 'Door' ? 'CD1' : cat === 'Ventilator' ? 'VLE' : 'SW3M');
   return { id: uid('i'), type: t, series: prev ? prev.series : (cat === 'Door' ? 'O7' : 'O5'), w: TYPES[t].w, h: TYPES[t].h, qty: 1, loc: '',
     colour: prev ? prev.colour : 'White', lam: prev ? prev.lam : 'one', glass: prev ? prev.glass : S.glass[0].name,
-    louverGlass: '5MM PINHEAD GLASS', mesh: S.mesh[0].name, addMesh: false, open: 'out', extra: '', rate: '', note: '' };
+    louverGlass: '5MM PINHEAD GLASS', mesh: S.mesh[0].name, addMesh: false, open: 'out', extra: '', rate: '', note: '',
+    fxT: '', fxB: '', fxL: '', fxR: '', fxGlass: '' };
 }
 const hasMesh = it => { const T = TYPES[it.type]; return T && ((T.k === 'sl' && T.nM > 0) || (it.addMesh && T.cat === 'Window' && T.k === 'cm' && T.p.some(x => SYM_OPEN.has(x[4])))); };
 
@@ -599,8 +653,8 @@ function itemRow(it, i) {
   const T = TYPES[it.type] || { short: it.type }, p = priceItem(it);
   const del = st.confirm === 'deli' + i;
   return `<div class="item">
-    <button class="thumb" data-edit="${i}" aria-label="Edit item ${i + 1}">${svgElev(it.type, it.w, it.h, { box: 100 })}</button>
-    <button class="t" data-edit="${i}">${it.loc ? esc(it.loc) : i + 1 + '.'} ${esc(T.short)} · ${esc(SERIES[it.series]?.name || '')}<small>${esc(it.colour)} · ${esc(it.glass)}${hasMesh(it) ? ' · mesh' : ''}</small></button>
+    <button class="thumb" data-edit="${i}" aria-label="Edit item ${i + 1}">${svgElev(it.type, it.w, it.h, { box: 100, it })}</button>
+    <button class="t" data-edit="${i}">${it.loc ? esc(it.loc) : i + 1 + '.'} ${esc(T.short)}${esc(fxShort(it))} ·${esc(SERIES[it.series]?.name || '')}<small>${esc(it.colour)} · ${esc(it.glass)}${hasMesh(it) ? ' · mesh' : ''}</small></button>
     <span class="a">₹${inr(p.total)}</span>
     <span class="d"><span class="tag">${inr(it.w)} × ${inr(it.h)}</span>${f1(p.areaSqft)} sq ft × ${p.qty} · ₹${inr(p.perSqft)}/sq ft${p.special ? ' (special)' : ''}</span>
     <span class="acts">${del ? `<span class="confirm">Remove this item?</span><button class="btn small danger" data-deli-yes="${i}">Remove</button><button class="btn small" data-act="cancel">Keep</button>`
@@ -646,6 +700,16 @@ function renderItem() {
       <div class="field"><label for="i-loc">Ref / location</label><input id="i-loc" data-i="loc" value="${esc(it.loc)}" placeholder="e.g. W1 · Master bedroom"></div>
     </section>
     <section class="card"><h2>Type · ${esc(T.name)}</h2><div class="types">${tiles}</div></section>
+    <section class="card"><h2>Fixed portion</h2>
+      <p class="note" style="margin:0 0 8px">Fixed glass added round the ${esc(T.short.toLowerCase())}. Width and height above stay the full overall size. Leave empty for none.</p>
+      <div class="grid2">
+        <div class="field"><label for="i-fxt">Fixed top · height mm</label><input id="i-fxt" class="num" data-i="fxT" data-num inputmode="numeric" value="${esc(it.fxT ?? '')}" placeholder="0"></div>
+        <div class="field"><label for="i-fxb">Fixed bottom · height mm</label><input id="i-fxb" class="num" data-i="fxB" data-num inputmode="numeric" value="${esc(it.fxB ?? '')}" placeholder="0"></div>
+        <div class="field"><label for="i-fxl">Fixed left · width mm</label><input id="i-fxl" class="num" data-i="fxL" data-num inputmode="numeric" value="${esc(it.fxL ?? '')}" placeholder="0"></div>
+        <div class="field"><label for="i-fxr">Fixed right · width mm</label><input id="i-fxr" class="num" data-i="fxR" data-num inputmode="numeric" value="${esc(it.fxR ?? '')}" placeholder="0"></div>
+        <div class="field full"><label for="i-fxg">Glass in fixed part</label><select id="i-fxg" data-i="fxGlass"><option value="" ${!it.fxGlass ? 'selected' : ''}>Same as shutters</option>${S.glass.map(g => `<option ${g.name === it.fxGlass ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+      </div>
+    </section>
     <section class="card"><h2>Okotech system</h2>
       <div class="seg series" role="group" aria-label="Profile series">${SER_IDS.map(k => `<button data-series="${k}" aria-pressed="${it.series === k}">${SERIES[k].name}</button>`).join('')}</div>
       <div class="spec"><span>${T.k === 'sl' ? 'Sliding' : 'Casement'} series</span><span>Wall <b>${esc(s.wall)}</b></span><span>Max height <b>${s.maxWin} mm</b> windows, <b>${s.maxDoor} mm</b> doors</span></div>
@@ -680,8 +744,10 @@ function itemPreview(it) {
   if (h.mesh) r.push(['Mesh', h.mesh]);
   return `${w.length ? `<div class="warnlist">${w.map(x => `<div class="banner warn">${esc(x)}</div>`).join('')}</div>` : ''}
     <div class="preview">
-      <div class="elev-box">${svgElev(it.type, it.w, it.h, { box: 160, dims: true })}</div>
+      <div class="elev-box">${svgElev(it.type, it.w, it.h, { box: 160, dims: true, it })}</div>
       <dl class="brk">
+        ${p.fx && p.fx.any ? `<dt>Fixed glass ${esc(fxText(it))}</dt><dd>${f1(p.bom.fxGlassA * E.SQFT_PER_SQM)} sq ft</dd>
+        <dt>Openable part</dt><dd>${inr(p.fx.core.w)} × ${inr(p.fx.core.h)}</dd>` : ''}
         ${r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${inr(v)}</dd>`).join('')}
         <dt class="sum">Total raw material</dt><dd class="sum">${inr(h.rawMat)}</dd>
         <dt>Fabrication labour</dt><dd>${inr(h.fab)}</dd>
@@ -783,7 +849,7 @@ function renderSettings() {
         <label class="btn" for="s-imp">Restore from backup</label><input id="s-imp" type="file" accept=".json,application/json" hidden></div>
     </section>
     <section class="card"><h2>About</h2>
-      <p class="note">GrihaTech v2.0 · costing follows evaERP's project price structure · Okotech profile data from okotech.in (Ö5, Ö7, Ö10 series). Profile specifications can change; confirm limits with Okotech for unusual sizes.</p>
+      <p class="note">GrihaTech v2.1 · costing follows evaERP's project price structure · Okotech profile data from okotech.in (Ö5, Ö7, Ö10 series). Profile specifications can change; confirm limits with Okotech for unusual sizes.</p>
     </section>`;
 }
 

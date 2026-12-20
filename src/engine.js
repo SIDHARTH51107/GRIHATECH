@@ -126,15 +126,55 @@ function defaultStructure() {
            transport: 1000, loading: 1000, gst: 18, lamOne: 30, lamBoth: 55, panelRate: 1100 };
 }
 
+// ---------- fixed portion added to any type ----------
+// item.fxT / fxB / fxL / fxR = height of a fixed glass part on top / bottom, width on left / right, in mm (0 = none).
+// Width and height of the item stay the overall size; the chosen type fills what is left (the "core").
+// Top and bottom parts run the full width; left and right parts sit between them.
+const MIN_CORE = 200; // mm
+function fixedParts(item) {
+  const W = +item.w || 0, H = +item.h || 0;
+  const v = k => Math.max(0, Math.round(+item[k] || 0));
+  let t = v('fxT'), b = v('fxB'), l = v('fxL'), r = v('fxR');
+  // never let the fixed parts leave less than MIN_CORE for the openable part
+  const fitPair = (a, c, total) => { const room = Math.max(0, total - MIN_CORE); if (a + c > room) { const k = room / ((a + c) || 1); a = Math.floor(a * k); c = Math.floor(c * k); } return [a, c]; };
+  [t, b] = fitPair(t, b, H); [l, r] = fitPair(l, r, W);
+  const rects = [];   // [x, y, w, h, side] in mm from the top-left corner
+  if (t) rects.push([0, 0, W, t, 'top']);
+  if (b) rects.push([0, H - b, W, b, 'bottom']);
+  if (l) rects.push([0, t, l, H - t - b, 'left']);
+  if (r) rects.push([W - r, t, r, H - t - b, 'right']);
+  return { t, b, l, r, any: rects.length > 0, rects, core: { x: l, y: t, w: W - l - r, h: H - t - b } };
+}
+
 // ---------- bill of materials ----------
 // Returns metres of each profile role, glass / louver / mesh / panel areas (sq m) and hardware counts.
+// opt.fx: result of fixedParts() (sizes in mm).
 function bom(typeId, W, H, opt) {
   const T = TYPES[typeId]; opt = opt || {};
   W = W / 1000; H = H / 1000;
-  const q = { prof: {}, riM: { slFrame: 0, slSash: 0, cmFrame: 0, cmSash: 0, mull: 0 }, frameM: 0, sashM: 0, glassA: 0, louverA: 0, meshA: 0, panelA: 0, hw: {}, sys: T.k };
+  const q = { prof: {}, riM: { slFrame: 0, slSash: 0, cmFrame: 0, cmSash: 0, mull: 0 }, frameM: 0, sashM: 0, glassA: 0, fxGlassA: 0, louverA: 0, meshA: 0, panelA: 0, hw: {}, sys: T.k };
   const addP = (r, m) => { if (m > 0) q.prof[r] = (q.prof[r] || 0) + m; };
   const addH = (id, n) => { if (n > 0) q.hw[id] = (q.hw[id] || 0) + n; };
   const glassOf = (w, h) => Math.max(0, w) * Math.max(0, h);
+  const fx = opt.fx && opt.fx.any ? opt.fx : null;
+  let fullW = W, fullH = H;
+  if (fx) {
+    for (const [, , rw, rh, side] of fx.rects) {
+      const pw = rw / 1000, ph = rh / 1000;
+      if (T.k === 'sl') {
+        // sliding: the fixed part is its own casement frame, coupled to the sliding frame
+        const per = 2 * (pw + ph); addP('cmFrame', per); q.riM.cmFrame += per; q.frameM += per;
+        q.fxGlassA += glassOf(pw - .07, ph - .07);
+      } else {
+        // casement: same outer frame, divided by a transom (top / bottom) or mullion (left / right)
+        const span = side === 'top' || side === 'bottom' ? pw : ph;
+        addP('cmMull', span); q.riM.mull += span;
+        q.fxGlassA += glassOf(pw - .07, ph - .07);
+      }
+      addP('cmBeadF', 2 * (pw - .09 + ph - .09));
+    }
+    W = fx.core.w / 1000; H = fx.core.h / 1000;   // the chosen type is built in the space that is left
+  }
   if (T.k === 'sl') {
     // fixed part on top or side in a casement frame, coupled to the sliding frame
     let sw = W, sh = H;
@@ -164,7 +204,7 @@ function bom(typeId, W, H, opt) {
     if (nM) { addP('slSash', sashPer * nM); q.riM.slSash += sashPer * nM; q.sashM += sashPer * nM; q.meshA += nM * glassOf(shW - .06, shH - .06); }
     addH(T.lift ? 'lift' : 'slSash', panels); addH('slMesh', nM);
   } else {
-    const fr = 2 * (W + H);
+    const fr = 2 * (fullW + fullH);   // one outer frame round the whole opening, fixed parts included
     addP('cmFrame', fr); q.riM.cmFrame += fr; q.frameM += fr;
     const door = T.cat === 'Door';
     for (const [px, py, pw, ph, s] of T.p) {
@@ -199,7 +239,8 @@ function cost(item, R) {
   const T = TYPES[item.type]; if (!T) return null;
   const ser = item.series in R.profiles ? item.series : 'O5';
   const W = +item.w || 0, H = +item.h || 0;
-  const q = bom(item.type, W, H, { addMesh: !!item.addMesh });
+  const fx = fixedParts(item);
+  const q = bom(item.type, W, H, { addMesh: !!item.addMesh, fx });
   const pr = R.profiles[ser], ri = R.ri[ser], st = R.st;
   let profile = 0; for (const r in q.prof) profile += q.prof[r] * (pr[r] || 0);
   const lamPct = item.colour && item.colour !== 'White' ? (item.lam === 'both' ? st.lamBoth : st.lamOne) : 0;
@@ -208,11 +249,12 @@ function cost(item, R) {
   let riKg = 0; for (const r in q.riM) riKg += q.riM[r] * (ri[r] || 0);
   const riCost = riKg * st.riRate;
   const c = R.cons[q.sys];
-  let hardware = q.frameM * c.frame + q.sashM * c.sash + (q.glassA + q.louverA) * c.glass;
+  let hardware = q.frameM * c.frame + q.sashM * c.sash + (q.glassA + q.fxGlassA + q.louverA) * c.glass;
   for (const id in q.hw) hardware += q.hw[id] * (R.hw[id] || 0);
   const gRate = R.glass[item.glass] ?? 0;
+  const fxRate = item.fxGlass ? (R.glass[item.fxGlass] ?? gRate) : gRate;
   const lvRate = R.glass[item.louverGlass || '5MM PINHEAD GLASS'] ?? gRate;
-  const glass = q.glassA * gRate + q.louverA * lvRate + q.panelA * st.panelRate;
+  const glass = q.glassA * gRate + q.fxGlassA * fxRate + q.louverA * lvRate + q.panelA * st.panelRate;
   const mesh = q.meshA * (R.mesh[item.mesh] ?? R.mesh['SS FLYMESH'] ?? 0);
   const profWaste = profile * st.profWaste / 100, riWaste = riCost * st.riWaste / 100, glassWaste = glass * st.glassWaste / 100;
   const rawMat = profile + profWaste + riCost + riWaste + hardware + glass + glassWaste + mesh;
@@ -229,12 +271,12 @@ function cost(item, R) {
     v: 2, areaSqm, areaSqft,
     heads: { profile: r2(profile), lamination: r2(lamination), profWaste: r2(profWaste), ri: r2(riCost), riWaste: r2(riWaste), hardware: r2(hardware),
              glass: r2(glass), glassWaste: r2(glassWaste), mesh: r2(mesh), rawMat: r2(rawMat), fab: r2(fab), inst: r2(inst), subLab: r2(subLab), profit: r2(profit), extra: r2(extra) },
-    riKg, bom: q, unit: r2(basic), perSqft: areaSqft ? basic / areaSqft : 0, perSqm: areaSqm ? basic / areaSqm : 0, special: special > 0
+    riKg, bom: q, fx, unit: r2(basic), perSqft: areaSqft ? basic / areaSqft : 0, perSqm: areaSqm ? basic / areaSqm : 0, special: special > 0
   };
 }
 
 const api = { RI_ROLES, SERIES, SER_IDS, TYPES, TYPE_IDS, CATS, PROFILE_ROLES, ROLE_IDS, PROFILE_EST, HW_DEF, GLASS_DEF, MESH_DEF,
-  defaultProfiles, defaultRI, defaultConsumables, defaultStructure, bom, cost, SQFT_PER_SQM };
+  defaultProfiles, defaultRI, defaultConsumables, defaultStructure, bom, cost, fixedParts, MIN_CORE, SQFT_PER_SQM };
 root.GTEngine = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
